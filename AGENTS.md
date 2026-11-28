@@ -6,7 +6,8 @@ for, or merge anything in this repo.
 The short version:
 
 - Build the project and run the tests for every area you changed before you call a task done:
-  - `android/`: `./gradlew :shared:core:test` and `./gradlew :apps:pd:assembleDebug :apps:tryon:assembleDebug`
+  - `android/`: `./gradlew checkCode` (core tests + compile every app; makes no APKs). Build APKs
+    only when asked: `./gradlew apks`
   - `server/` or `contracts/`: `pytest` from `server/` (the server has no CI yet)
 - Never merge a pull request while its CI checks are queued, in progress or failing.
 - If you could not run a check, say which one and why. Do not report the work as verified.

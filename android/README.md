@@ -41,8 +41,8 @@ android/
    For now the try-on app takes the PD as typed input. In the final app, the measure screen hands it
    over in-app.
 6. **New app:** add `apps/<name>/` with a manifest, `strings.xml` (app name), `themes.xml` and
-   `build.gradle.kts` (copy `apps/pd`), give it a new `applicationId`, add it to
-   `settings.gradle.kts`, and add its `assembleDebug` task to CI and to `CONTRIBUTING.md`.
+   `build.gradle.kts` (copy `apps/pd`), give it a new `applicationId`, and add it to
+   `settings.gradle.kts` and to the `apps` list in `build.gradle.kts`.
 7. **New feature module:** add `shared/feature-<name>/` (copy `shared/feature-tryon`) and add it to
    `settings.gradle.kts`.
 
@@ -59,10 +59,18 @@ pinned versions (`gradle/libs.versions.toml`) and the face model are all in the 
 2. Turn on USB debugging on the phone and plug it in.
 3. Pick the app in the run-configuration dropdown (`apps.pd` or `apps.tryon`), pick the phone, press Run.
 
-Command line (needs `JAVA_HOME` set to JDK 17 or newer, for example Android Studio's `jbr` folder):
+Command line (needs `JAVA_HOME` set to JDK 17 or newer, for example Android Studio's `jbr` folder).
+
+Everyday check while coding: core tests + compile everything, **no APKs**:
 
 ```bash
-./gradlew :apps:pd:assembleDebug :apps:tryon:assembleDebug
+./gradlew checkCode
+```
+
+APKs only when you want them (to install or share):
+
+```bash
+./gradlew apks
 ```
 
 This builds two APKs:
@@ -70,7 +78,7 @@ This builds two APKs:
 - `apps/pd/build/outputs/apk/debug/pd-debug.apk`
 - `apps/tryon/build/outputs/apk/debug/tryon-debug.apk`
 
-To install straight onto a plugged-in phone:
+One app only: `./gradlew :apps:pd:assembleDebug`. To install straight onto a plugged-in phone:
 
 ```bash
 ./gradlew :apps:pd:installDebug :apps:tryon:installDebug
@@ -95,7 +103,7 @@ match the rest of the package name:
 Run from this `android/` folder:
 
 ```bash
-./gradlew :shared:core:test
+./gradlew checkCode
 ```
 
 ```bash
