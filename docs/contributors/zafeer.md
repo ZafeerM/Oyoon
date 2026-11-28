@@ -4,7 +4,7 @@ Role: Group leader. _Fill in your main role._
 
 ## 2026-11-28: Contributor logs
 
-- PR: this pull request (branch `docs/contributor-logs`)
+- PR: #4 (branch `docs/contributor-logs`)
 - Changed: added `docs/contributors/` with one log per team member, and the rule in
   `CONTRIBUTING.md` and `AGENTS.md` that every PR adds an entry to its author's log.
 - Checked: docs only, nothing to build.
