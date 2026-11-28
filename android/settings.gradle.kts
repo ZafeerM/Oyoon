@@ -16,4 +16,18 @@ dependencyResolutionManagement {
 
 rootProject.name = "oyoon"
 
-include(":app", ":core", ":harness")
+// Layout: shared/ holds code every app uses, apps/ holds the thin installable apps.
+// An app may depend on shared modules; shared modules never depend on an app,
+// and apps never depend on each other. See README.md in this folder.
+include(
+    // Shared
+    ":shared:core",
+    ":shared:tracking",
+    ":shared:feature-measure",
+    ":shared:feature-tryon",
+    // Apps (one APK each)
+    ":apps:pd",
+    ":apps:tryon",
+    // Laptop tool
+    ":harness",
+)

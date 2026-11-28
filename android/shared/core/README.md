@@ -1,0 +1,20 @@
+# :shared:core
+
+Pure Kotlin, **no Android dependencies** (owned by the Core devs). Only Kotlin + kotlinx.serialization.
+
+Used by every app (through `:shared:tracking` and the `:shared:feature-*` modules) on the phone and by `:harness` on a laptop. Sources are in `src/main/kotlin/` (root package `oyoon.core`, so `model/` is `oyoon.core.model`):
+
+- `model/`: data types
+- `geometry/`: points and distance helpers
+- `gate/`: validity gate
+- `measure/`: iris scale and measurements
+- `filter/`: One-Euro filter
+- `fit/`: fit scoring and ranking
+
+## Build
+
+Kotlin/JVM module (`org.jetbrains.kotlin.jvm`, bytecode target 17). No Android plugin, so `:shared:core`
+cannot import Android classes by accident. Tests: `./gradlew :shared:core:test`.
+
+Test fixtures: `src/test/kotlin/fixtures/SyntheticSnapshot.kt` builds the guide's worked example
+(irises 50 px, iris centres 300 px apart) until QA publishes fixtures in `contracts/fixtures/`.
