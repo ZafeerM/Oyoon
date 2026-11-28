@@ -120,3 +120,6 @@ GitHub Actions runs on every push and pull request:
 - If you cannot run a check (no JDK, no Python, no Docker), say which check you skipped and why.
   Do not report the work as verified.
 - Never use `--no-verify`, skip tests, or delete failing tests to make a build pass.
+- Do not add an AI tool as an author or contributor. No `Co-Authored-By: Claude …` (or any other
+  AI) trailer in commits, and no "Generated with Claude Code" line in PR descriptions or comments.
+  The person who runs the agent is the only author.
