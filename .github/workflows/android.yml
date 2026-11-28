@@ -31,15 +31,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Core tests
-        run: ./gradlew :core:test --console=plain
-
-      - name: Build debug app
-        run: ./gradlew :app:assembleDebug --console=plain
+      # Core tests + compile every module and app. No APKs (build those on demand with ./gradlew apks).
+      - name: Core tests and compile
+        run: ./gradlew checkCode --console=plain
 
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: core-test-reports
-          path: android/core/build/reports/tests/
+          path: android/shared/core/build/reports/tests/

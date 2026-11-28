@@ -30,7 +30,7 @@ Every decision, newest first, with its date and reason.
 
 ## 2026-11-08 — Validity gate start values and rules (S2-CORE-2)
 
-**Decision:** `GateConfig` defaults (`android/core/src/main/kotlin/gate/Gate.kt`):
+**Decision:** `GateConfig` defaults (`android/shared/core/src/main/kotlin/gate/Gate.kt`):
 
 | Check | Start limit | Source |
 |---|---|---|

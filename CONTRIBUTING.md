@@ -34,19 +34,24 @@ Run from the `android/` folder. Needs JDK 17 or newer in `JAVA_HOME` (Android St
 folder works).
 
 ```bash
-./gradlew :core:test
-```
-
-```bash
-./gradlew :app:assembleDebug
+./gradlew checkCode
 ```
 
 On Windows PowerShell use `.\gradlew.bat` instead of `./gradlew`.
 
-- `:core:test` runs the JUnit 5 tests for the maths, gate and measurement code.
-  Report: `android/core/build/reports/tests/test/index.html`.
-- `:app:assembleDebug` proves the Android app still compiles and packages.
+- `checkCode` runs the `:shared:core` JUnit 5 tests (maths, gate, measurement) and compiles every
+  shared module, every app and the harness. It does **not** make APKs, so it stays fast.
+  Report: `android/shared/core/build/reports/tests/test/index.html`.
+- APKs are built only on demand, when you want to install or share an app:
+  `./gradlew apks` (both apps), or one app: `./gradlew :apps:pd:assembleDebug`.
 - If you changed `:harness`, also run `./gradlew :harness:run`.
+
+### Where Android code goes
+
+`android/` is split into `shared/` (all real logic: `core`, `tracking`, `feature-*`) and `apps/`
+(thin installable shells: `pd`, `tryon`, later `oyoon`). Put logic in `shared/`, never in `apps/`.
+Apps never depend on each other. The full rules are in [android/README.md](android/README.md).
+If you add an app, add it to the `apps` list in `android/build.gradle.kts` so `checkCode` and `apks` cover it.
 
 ### Server (`server/`): needed if you changed anything under `server/` or `contracts/`
 
@@ -96,8 +101,8 @@ Delete the branch after the merge.
 
 GitHub Actions runs on every push and pull request:
 
-- `.github/workflows/android.yml` runs `:core:test` and `:app:assembleDebug` when `android/**`
-  changes.
+- `.github/workflows/android.yml` runs `./gradlew checkCode` (core tests + compile every app,
+  no APKs) when `android/**` changes.
 - The server has no CI workflow yet. Until it does, you **must** run `pytest` locally before you
   merge server changes.
 

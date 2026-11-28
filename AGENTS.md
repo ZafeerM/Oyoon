@@ -6,11 +6,18 @@ for, or merge anything in this repo.
 The short version:
 
 - Build the project and run the tests for every area you changed before you call a task done:
-  - `android/`: `./gradlew :core:test` and `./gradlew :app:assembleDebug`
+  - `android/`: `./gradlew checkCode` (core tests + compile every app; makes no APKs). Build APKs
+    only when asked: `./gradlew apks`
   - `server/` or `contracts/`: `pytest` from `server/` (the server has no CI yet)
 - Never merge a pull request while its CI checks are queued, in progress or failing.
 - If you could not run a check, say which one and why. Do not report the work as verified.
 - Never skip, disable or delete tests to make a build pass.
 
-Repo layout: `android/` (Gradle: `:app`, `:core`, `:harness`), `server/` (FastAPI + Postgres),
+Repo layout: `android/` (Gradle: `:shared:*`, `:apps:*`, `:harness`), `server/` (FastAPI + Postgres),
 `contracts/` (shared JSON fixtures), `docs/` (decisions and QA checklists).
+
+Android layout: real logic goes in `android/shared/` (`core` = pure Kotlin maths, `tracking` =
+camera + MediaPipe, `feature-measure` and `feature-tryon` = screens). `android/apps/` holds thin
+installable apps: `pd` (App 1, PD measurement) and `tryon` (App 2, try-on). The final `oyoon` app
+comes later. Never put logic in `apps/`, and never make one app depend on another. Read
+[android/README.md](android/README.md) before you add a module.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tryon_title">Virtual try-on</string>
+    <string name="tryon_pd_label">Your PD (mm)</string>
+    <string name="tryon_pd_hint">Type the PD measured by the Oyoon PD app, for example 63.5.</string>
+    <string name="tryon_pd_invalid">Enter a number between %1$.0f and %2$.0f mm.</string>
+    <string name="tryon_pd_set">PD set to %1$.1f mm.</string>
+    <string name="tryon_not_built">The try-on camera view comes in S4-AND-1.</string>
+</resources>
