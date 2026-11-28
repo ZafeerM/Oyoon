@@ -1,7 +1,7 @@
 # Single place for every plugin and library version used by the android/ build.
 [versions]
 agp = "9.4.1"
-# Must match the Kotlin version AGP bundles for :app's built-in Kotlin.
+# Must match the Kotlin version AGP bundles for the Android modules' built-in Kotlin.
 kotlin = "2.2.10"
 androidx-activity = "1.13.0"
 androidx-core = "1.19.1"
@@ -28,5 +28,6 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

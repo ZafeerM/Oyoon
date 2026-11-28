@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Laptop command-line tool that runs :core without a phone.
+// Laptop command-line tool that runs :shared:core without a phone.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     application
@@ -22,5 +22,5 @@ application {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":shared:core"))
 }
