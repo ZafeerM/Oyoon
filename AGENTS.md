@@ -12,6 +12,10 @@ The short version:
 - Never merge a pull request while its CI checks are queued, in progress or failing.
 - If you could not run a check, say which one and why. Do not report the work as verified.
 - Never skip, disable or delete tests to make a build pass.
+- Every pull request adds an entry at the top of its author's log in `docs/contributors/`
+  (`<first name>.md`, template in `docs/contributors/README.md`). When you work for someone, the
+  entry goes in **their** log (the person running you, from `git config user.name`), never in a log
+  for an AI.
 - **Do not credit an AI tool as an author or contributor.** No `Co-Authored-By: Claude …` (or any
   other AI) trailer in commit messages, and no "Generated with Claude Code" line in pull request
   descriptions or comments. Commits are authored by the person running the agent only. This rule

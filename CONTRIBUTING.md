@@ -21,9 +21,13 @@ whole team.
    git merge origin/main
    ```
 
-2. Build and test every part of the project that your branch touches. Use the checks in the next
+2. Add an entry for this pull request at the top of your own log in `docs/contributors/`
+   (for example `docs/contributors/kumail.md`). Use the template in
+   [docs/contributors/README.md](docs/contributors/README.md). No log yet? Create
+   `<your first name>.md` from that template.
+3. Build and test every part of the project that your branch touches. Use the checks in the next
    section. If you are unsure what you touched, run all of them.
-3. Fix every failure before you push. Do not push "fix later" commits to a branch that is about to
+4. Fix every failure before you push. Do not push "fix later" commits to a branch that is about to
    merge.
 
 ## Checks to run
@@ -92,6 +96,7 @@ Check every box:
       green. Wait for the checks to finish.
 - [ ] New or changed behaviour has tests, or the PR says why it has none.
 - [ ] The PR description lists what the branch changes.
+- [ ] The author's log in `docs/contributors/` has an entry for this PR.
 - [ ] Someone other than the author has reviewed it, when possible.
 
 Use a merge commit (the default "Create a merge commit" button) so the branch history is kept.
