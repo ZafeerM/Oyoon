@@ -1,0 +1,50 @@
+# Zafeer Mahmood: contribution log
+
+Role: Group leader. _Fill in your main role._
+
+## 2026-11-28: Contributor logs
+
+- PR: this pull request (branch `docs/contributor-logs`)
+- Changed: added `docs/contributors/` with one log per team member, and the rule in
+  `CONTRIBUTING.md` and `AGENTS.md` that every PR adds an entry to its author's log.
+- Checked: docs only, nothing to build.
+
+## 2026-11-28: No AI credit in commits or PRs
+
+- PR: #3 (branch `docs/no-ai-attribution`)
+- Changed: rule in `AGENTS.md` and `CONTRIBUTING.md`: no AI co-author trailers in commits and no
+  "Generated with" lines in PRs. `main` history rewritten to remove existing Claude trailers (files
+  unchanged).
+- Checked: rewritten `main` has the same file tree as before; `./gradlew checkCode` passed.
+
+## 2026-11-28: Shared modules and two apps
+
+- PR: #2 (branch `chore/android-shared-apps-layout`)
+- Changed: `android/` split into `shared/` (`core`, `tracking`, `feature-measure`, `feature-tryon`)
+  and `apps/` (`pd`, `tryon`; `oyoon` later). Added `./gradlew checkCode` (no APKs) and
+  `./gradlew apks`. CI and docs updated.
+- Checked: `checkCode`, `apks` and `:harness:run` passed locally; CI green. Not run on a phone.
+
+## 2026-11-28: Contributing rules
+
+- PR: none (direct commits)
+- Changed: `CONTRIBUTING.md` (build, test and merge rules), `AGENTS.md` and `CLAUDE.md` pointing
+  AI agents to it.
+- Checked: docs only.
+
+## 2026-11-08: Sprint 2 work
+
+- PR: #1 (branch `Android-Work-11-Oct-26`)
+- Changed:
+  - Core: iris scale and PD (S2-CORE-1), validity gate (S2-CORE-2), Android CI workflow.
+  - App: FrameSample per frame with gate and PD (S2-AND-1), live measurement screen (S2-AND-2).
+  - Server: database tables and migrations (S2-BE-1), catalogue API and seed data (S2-BE-2).
+  - QA: tracking checklist for the live screen (S2-QA-1).
+- Checked: core tests and server tests (see the PR).
+
+## 2026-10-10 to 2026-10-23: Sprint 1 setup
+
+- PR: none (direct commits, then included in #1)
+- Changed: Android Studio project, folder skeleton, MediaPipe face landmarking in the app, debug
+  overlay (resolution, FPS, iris width), `:core` and `:harness` modules with the first test.
+- Checked: app ran on a phone with the landmark overlay.
