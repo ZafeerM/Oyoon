@@ -2,6 +2,17 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-11-30: PD pipeline test on a photo
+
+- PR: none (direct commit to `main`)
+- Changed: `PdPipelineTest` in `shared/feature-measure/src/androidTest/` runs one JPEG face photo
+  through the whole PD path (EXIF rotation, mirror, MediaPipe, `FrameSampler`, `:shared:core`,
+  `LiveMeasurer`) and logs every step. `FaceLandmarkerHelper` gained `detectBitmap()` and a
+  `delegates` list (tests use CPU on the emulator, where the GPU delegate fails at inference).
+  Photos go in the gitignored `androidTest/assets/frames/`. `checkCode` now also compiles the test.
+- Checked: `./gradlew checkCode` passed; `PdPipelineTest` passed on the API 37 emulator (CPU).
+  Not run on a phone.
+
 ## 2026-11-28: Contributor logs
 
 - PR: #4 (branch `docs/contributor-logs`)

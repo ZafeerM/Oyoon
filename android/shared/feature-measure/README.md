@@ -23,6 +23,21 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
 
 Measurement, gating, filtering or fit logic belongs in `:shared:core`, not here.
 
+## Pipeline test on a photo (`src/androidTest/kotlin/PdPipelineTest.kt`)
+
+Runs one JPEG face photo through the whole live path: EXIF rotation, rotate and mirror, MediaPipe,
+`FrameSampler`, `:shared:core` maths, then `LiveMeasurer` (gate + live PD). Needs a phone or an
+emulator, because MediaPipe does not run on the laptop JVM. No camera is needed.
+
+1. Copy your photo to `src/androidTest/assets/frames/` (gitignored, so it is never committed) and
+   set `FramePath` in the test to its name, for example `frames/face.jpg`.
+2. Start the emulator or plug in the phone.
+3. In Android Studio, click the gutter arrow next to `runFrameThroughPipeline` and pick **Debug**.
+4. Read the steps in Logcat, tag `PdPipelineTest` (and `OyoonFrame` for the gate line).
+
+One frame only, so the gate always rejects it as `UNSTABLE` (stability needs 15 frames) unless an
+earlier check fails first. The per-frame PD is still logged. `checkCode` only compiles this test.
+
 ## Debug tools (debug builds only)
 
 - Text: delegate, per-frame ms, processed FPS; asked vs actual analysis resolution; iris A/B/mean px;

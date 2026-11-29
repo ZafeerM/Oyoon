@@ -10,6 +10,7 @@ android {
 
     defaultConfig {
         minSdk = 24
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -19,6 +20,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    androidResources {
+        // The instrumented test APK carries the face model from :shared:tracking; keep it uncompressed.
+        noCompress += "task"
     }
 }
 
@@ -34,4 +40,7 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

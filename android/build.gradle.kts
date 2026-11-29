@@ -15,6 +15,8 @@ tasks.register("checkCode") {
     description = "Runs :shared:core tests and compiles every app without making APKs."
     dependsOn(":shared:core:test", ":harness:classes")
     dependsOn(apps.flatMap { listOf("$it:compileDebugSources", "$it:processDebugMainManifest") })
+    // Instrumented tests need a device, so CI only compiles them.
+    dependsOn(":shared:feature-measure:compileDebugAndroidTestSources")
 }
 
 // On demand: build the debug APKs. Run: ./gradlew apks

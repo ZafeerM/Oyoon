@@ -1,0 +1,3 @@
+# Face photos for PdPipelineTest stay on your own machine: never commit them.
+*
+!.gitignore

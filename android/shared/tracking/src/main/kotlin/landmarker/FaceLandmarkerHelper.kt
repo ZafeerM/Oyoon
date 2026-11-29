@@ -16,7 +16,8 @@
  * Modified by Oyoon (2026): adapted from google-ai-edge/mediapipe-samples
  * examples/face_landmarker/android. Kept only LIVE_STREAM mode, fixed to one
  * face, enabled facial transformation matrixes, disabled blendshapes, added
- * GPU-to-CPU fallback, and reuse the frame buffer between frames.
+ * GPU-to-CPU fallback, reuse the frame buffer between frames, and split out
+ * detectBitmap so tests can feed a still image as a frame.
  */
 package oyoon.tracking.landmarker
 
@@ -44,6 +45,11 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 class FaceLandmarkerHelper(
     private val context: Context,
     private val listener: LandmarkerListener,
+    /**
+     * Delegates to try, in order. Some emulators start the GPU delegate but then fail
+     * at the first inference, so tests on an emulator pass `listOf(Delegate.CPU)`.
+     */
+    private val delegates: List<Delegate> = listOf(Delegate.GPU, Delegate.CPU),
 ) {
 
     private var faceLandmarker: FaceLandmarker? = null
@@ -59,7 +65,7 @@ class FaceLandmarkerHelper(
     /** Tries the GPU delegate first and falls back to CPU if it cannot start. */
     fun setup() {
         if (faceLandmarker != null) return
-        for (candidate in listOf(Delegate.GPU, Delegate.CPU)) {
+        for (candidate in delegates) {
             try {
                 faceLandmarker = FaceLandmarker.createFromOptions(context, buildOptions(candidate))
                 delegate = candidate
@@ -69,7 +75,7 @@ class FaceLandmarkerHelper(
                 Log.w(TAG, "Face landmarker failed on $candidate", e)
             }
         }
-        listener.onError("no usable delegate (GPU and CPU both failed)")
+        listener.onError("no usable delegate (tried $delegates)")
     }
 
     fun close() {
@@ -103,8 +109,7 @@ class FaceLandmarkerHelper(
      * the mirrored preview. Always closes [imageProxy].
      */
     fun detectLiveStream(imageProxy: ImageProxy, isFrontCamera: Boolean) {
-        val landmarker = faceLandmarker
-        if (landmarker == null) {
+        if (faceLandmarker == null) {
             imageProxy.close()
             return
         }
@@ -126,15 +131,32 @@ class FaceLandmarkerHelper(
             }
         }
 
+        detectBitmap(buffer, rotationDegrees, isFrontCamera, frameTime)
+    }
+
+    /**
+     * Rotates [bitmap] (ARGB_8888) upright by [rotationDegrees] clockwise, mirrors it
+     * when [isFrontCamera], and sends it to the landmarker. Used by [detectLiveStream]
+     * for camera frames, and directly by tests that feed a still image as a frame.
+     * [frameTimeMs] must grow from one call to the next.
+     */
+    fun detectBitmap(
+        bitmap: Bitmap,
+        rotationDegrees: Int,
+        isFrontCamera: Boolean,
+        frameTimeMs: Long = SystemClock.uptimeMillis(),
+    ) {
+        val landmarker = faceLandmarker ?: return
+
         val matrix = Matrix().apply {
             postRotate(rotationDegrees.toFloat())
             if (isFrontCamera) {
-                postScale(-1f, 1f, buffer.width.toFloat(), buffer.height.toFloat())
+                postScale(-1f, 1f, bitmap.width.toFloat(), bitmap.height.toFloat())
             }
         }
-        val upright = Bitmap.createBitmap(buffer, 0, 0, buffer.width, buffer.height, matrix, true)
+        val upright = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
 
-        landmarker.detectAsync(BitmapImageBuilder(upright).build(), frameTime)
+        landmarker.detectAsync(BitmapImageBuilder(upright).build(), frameTimeMs)
     }
 
     private fun returnLivestreamResult(result: FaceLandmarkerResult, input: MPImage) {
