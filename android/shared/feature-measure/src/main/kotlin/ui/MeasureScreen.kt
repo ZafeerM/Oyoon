@@ -1,5 +1,6 @@
 package oyoon.feature.measure.ui
 
+import oyoon.tracking.camera.AnalysisResolution
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

@@ -1,86 +1,327 @@
 package oyoon.feature.tryon
 
+import android.Manifest
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.core.content.ContextCompat
+import oyoon.core.fit.fitFrame
+import oyoon.core.fit.rankFrames
+import oyoon.core.geometry.HeadPose
+import oyoon.core.measure.measureFrame
+import oyoon.core.model.CatalogueFrame
+import oyoon.core.model.ToleranceBand
+import oyoon.core.tryon.PlacementSmoother
+import oyoon.core.tryon.placeSprite
+import oyoon.feature.tryon.data.CatalogueRepository
+import oyoon.feature.tryon.data.SpriteCache
+import oyoon.feature.tryon.data.TryOnPrefs
+import oyoon.feature.tryon.ui.CatalogueStatus
+import oyoon.feature.tryon.ui.FrameItem
+import oyoon.feature.tryon.ui.PdEntryScreen
+import oyoon.feature.tryon.ui.Step
+import oyoon.feature.tryon.ui.TryOnScreen
+import oyoon.feature.tryon.ui.TryOnUiState
+import oyoon.tracking.camera.AnalysisResolution
+import oyoon.tracking.camera.FrontCamera
+import oyoon.tracking.landmarker.FaceLandmarkerHelper
+import oyoon.tracking.landmarker.FrameSampler
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
- * Try-on entry screen. Lives in :shared:feature-tryon so any app can launch it;
- * the app module that wants it declares it in its own manifest (see apps/tryon).
+ * Try-on: asks for the PD, then shows the camera with the picked glasses drawn on the face at
+ * their real size, a frame picker and a fit rating for each frame.
  *
- * For now the PD is typed in by hand (later it comes from :shared:feature-measure).
- * The PD feeds fit scoring, not the frame size on screen: try-on sizes the frame
- * from the live iris scale and the frame's real width.
+ * Wiring only. Placement, smoothing and ratings are in `:shared:core`; camera and face tracking
+ * in `:shared:tracking`; the catalogue and pictures in `data/`; the screens in `ui/`.
+ * Declared as launcher by `apps/tryon`.
  */
-class TryOnActivity : ComponentActivity() {
+class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListener {
+
+    private val isDebugBuild by lazy { applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+
+    private lateinit var prefs: TryOnPrefs
+    private lateinit var repository: CatalogueRepository
+    private lateinit var sprites: SpriteCache
+    private lateinit var previewView: PreviewView
+    private lateinit var camera: FrontCamera
+    private lateinit var landmarker: FaceLandmarkerHelper
+    /** Camera frames and face tracking. */
+    private lateinit var trackingExecutor: ExecutorService
+    /** Network and file work. */
+    private lateinit var ioExecutor: ExecutorService
+
+    private var uiState by mutableStateOf(TryOnUiState())
+
+    // Read on the tracking thread.
+    @Volatile private var focalPx: Double? = null
+    @Volatile private var drawTarget: DrawTarget? = null
+    private var catalogueFrames: List<CatalogueFrame> = emptyList()
+    private var bands: List<ToleranceBand> = emptyList()
+    private val smoother = PlacementSmoother()
+    private val faceWidths = ArrayDeque<Double>()
+    private var lastFitUpdateMs = 0L
+    private var cameraStarted = false
+
+    /** The picked frame and its decoded picture size, for placement on the tracking thread. */
+    private data class DrawTarget(val frame: CatalogueFrame, val spriteWidth: Int, val spriteHeight: Int)
+
+    private val requestCameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startCamera()
+            else uiState = uiState.copy(message = getString(R.string.tryon_camera_needed))
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { TryOnScreen() }
-    }
-}
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-/** Sensible adult PD range, only to catch typing mistakes. */
-private const val MIN_PD_MM = 40.0
-private const val MAX_PD_MM = 80.0
+        prefs = TryOnPrefs(this, getString(R.string.tryon_default_server_url))
+        repository = CatalogueRepository(this) { prefs.serverUrl }
+        sprites = SpriteCache(this)
+        trackingExecutor = Executors.newSingleThreadExecutor()
+        ioExecutor = Executors.newFixedThreadPool(2)
+        landmarker = FaceLandmarkerHelper(applicationContext, this)
+        previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+        camera = FrontCamera(
+            context = this,
+            lifecycleOwner = this,
+            previewView = previewView,
+            analyzerExecutor = trackingExecutor,
+            analyzer = { image -> landmarker.detectLiveStream(image, isFrontCamera = true) },
+            onBound = { focalPx = it.focalLengthPx },
+            onError = { e -> uiState = uiState.copy(message = getString(R.string.landmarker_failed, e.message ?: "camera")) },
+        )
 
-/** Parses a typed PD, or null when it is not a number in the sensible range. */
-internal fun parsePdMm(text: String): Double? =
-    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in MIN_PD_MM..MAX_PD_MM }
+        val savedPd = prefs.pdMm
+        uiState = uiState.copy(
+            pdMm = savedPd,
+            serverUrl = prefs.serverUrl,
+            step = if (savedPd != null && savedInstanceState?.getBoolean(KEY_TRYING_ON) == true) Step.TRY_ON else Step.PD_ENTRY,
+        )
+        loadCatalogue()
+        if (uiState.step == Step.TRY_ON) ensureCamera()
 
-@Composable
-private fun TryOnScreen() {
-    var pdText by rememberSaveable { mutableStateOf("") }
-    val pdMm = parsePdMm(pdText)
-
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.safeDrawingPadding().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(stringResource(R.string.tryon_title), style = MaterialTheme.typography.headlineSmall)
-                OutlinedTextField(
-                    value = pdText,
-                    onValueChange = { pdText = it },
-                    label = { Text(stringResource(R.string.tryon_pd_label)) },
-                    singleLine = true,
-                    isError = pdText.isNotBlank() && pdMm == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    when {
-                        pdText.isBlank() -> stringResource(R.string.tryon_pd_hint)
-                        pdMm == null -> stringResource(R.string.tryon_pd_invalid, MIN_PD_MM, MAX_PD_MM)
-                        else -> stringResource(R.string.tryon_pd_set, pdMm)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(stringResource(R.string.tryon_not_built), style = MaterialTheme.typography.bodySmall)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    when (uiState.step) {
+                        Step.PD_ENTRY -> PdEntryScreen(
+                            initialPdMm = uiState.pdMm,
+                            serverUrl = uiState.serverUrl,
+                            showServerField = isDebugBuild,
+                            onContinue = ::onPdEntered,
+                        )
+                        Step.TRY_ON -> {
+                            BackHandler { uiState = uiState.copy(step = Step.PD_ENTRY) }
+                            TryOnScreen(
+                                state = uiState,
+                                previewView = previewView,
+                                loadThumbnail = sprites::load,
+                                onSelect = ::selectFrame,
+                                onToggleSort = ::toggleSort,
+                                onChangePd = { uiState = uiState.copy(step = Step.PD_ENTRY) },
+                                onRetry = ::loadCatalogue,
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_TRYING_ON, uiState.step == Step.TRY_ON)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        trackingExecutor.execute { landmarker.setup() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        trackingExecutor.execute { landmarker.close() }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        trackingExecutor.shutdown()
+        ioExecutor.shutdown()
+    }
+
+    // User actions
+
+    private fun onPdEntered(pdMm: Double, serverUrl: String) {
+        val serverChanged = isDebugBuild && serverUrl.isNotBlank() && serverUrl.trim() != prefs.serverUrl
+        prefs.pdMm = pdMm
+        if (serverChanged) prefs.serverUrl = serverUrl
+        uiState = uiState.copy(pdMm = pdMm, serverUrl = prefs.serverUrl, step = Step.TRY_ON)
+        if (serverChanged || uiState.catalogue is CatalogueStatus.Failed) loadCatalogue() else refreshFits()
+        ensureCamera()
+    }
+
+    private fun selectFrame(frameId: String) {
+        if (frameId == uiState.selectedId && uiState.sprite != null) return
+        val frame = catalogueFrames.firstOrNull { it.id == frameId } ?: return
+        drawTarget = null
+        smoother.reset()
+        uiState = uiState.copy(selectedId = frameId, sprite = null, placement = null, spriteLoading = frame.sprite != null)
+        val url = frame.sprite?.url ?: return
+        ioExecutor.execute {
+            val bitmap = sprites.load(url)
+            runOnUiThread {
+                if (uiState.selectedId != frameId) return@runOnUiThread
+                uiState = uiState.copy(sprite = bitmap, spriteLoading = false)
+                drawTarget = bitmap?.let { DrawTarget(frame, it.width, it.height) }
+            }
+        }
+    }
+
+    private fun toggleSort() {
+        uiState = uiState.copy(sortByFit = !uiState.sortByFit)
+        refreshFits()
+    }
+
+    // Catalogue and ratings
+
+    private fun loadCatalogue() {
+        uiState = uiState.copy(catalogue = CatalogueStatus.Loading)
+        ioExecutor.execute {
+            val result = runCatching { repository.load() }
+            runOnUiThread {
+                result.onSuccess { c ->
+                    catalogueFrames = c.frames
+                    bands = c.bands
+                    uiState = uiState.copy(catalogue = CatalogueStatus.Loaded(c.fromCache), ratingsSet = c.bands.any { !it.isPlaceholder })
+                    // A picked frame that is no longer in the catalogue is dropped; refreshFits picks another.
+                    if (c.frames.none { it.id == uiState.selectedId }) {
+                        drawTarget = null
+                        uiState = uiState.copy(selectedId = null, sprite = null, placement = null)
+                    }
+                    refreshFits()
+                }.onFailure { e ->
+                    Log.w(TAG, "catalogue failed", e)
+                    uiState = uiState.copy(catalogue = CatalogueStatus.Failed(e.message ?: e.javaClass.simpleName))
+                }
+            }
+        }
+    }
+
+    /** Re-rates every frame for the current PD and face width, and re-sorts. Main thread. */
+    private fun refreshFits() {
+        val pd = uiState.pdMm ?: return
+        val fits = catalogueFrames.map { FrameItem(it, fitFrame(it, pd, uiState.faceWidthMm, bands)) }
+        val ordered = if (uiState.sortByFit) {
+            val byId = fits.associateBy { it.frame.id }
+            rankFrames(fits.map { it.fit }, bands).map { byId.getValue(it.frameId) }
+        } else fits
+        uiState = uiState.copy(frames = ordered)
+        // Nothing picked yet (the catalogue can arrive before the PD is typed): pick the best fit.
+        if (uiState.selectedId == null) ordered.firstOrNull()?.let { selectFrame(it.frame.id) }
+    }
+
+    // Camera and tracking
+
+    private fun ensureCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            startCamera()
+        } else {
+            requestCameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startCamera() {
+        if (cameraStarted) return
+        cameraStarted = true
+        camera.start(AnalysisResolution.VGA)
+    }
+
+    override fun onResults(resultBundle: FaceLandmarkerHelper.ResultBundle) {
+        val sample = FrameSampler.from(resultBundle, focalPx)
+        if (sample == null) {
+            onEmpty(resultBundle.inputImageWidth, resultBundle.inputImageHeight)
+            return
+        }
+        val nowSec = SystemClock.uptimeMillis() / 1000.0
+        // A strongly turned head makes the iris scale and the eye line unreliable: keep the last placement.
+        val turned = sample.transformMatrix?.let { abs(HeadPose.fromMatrix(it).yawDeg) > MAX_YAW_DEG } ?: false
+        val target = drawTarget
+        val placement = if (target != null && !turned) {
+            runCatching {
+                val anchors = target.frame.sprite!!.anchors
+                smoother.smooth(placeSprite(sample, anchors, target.frame.totalWidthMm, target.spriteWidth, target.spriteHeight), nowSec)
+            }.getOrNull()
+        } else null
+
+        val faceWidth = if (!turned) runCatching { measureFrame(sample).faceWidthMm }.getOrNull() else null
+        val medianWidth = faceWidth?.let { rememberFaceWidth(it) }
+
+        runOnUiThread {
+            uiState = uiState.copy(
+                faceVisible = true,
+                imageWidth = resultBundle.inputImageWidth,
+                imageHeight = resultBundle.inputImageHeight,
+                placement = placement ?: uiState.placement.takeIf { turned },
+                faceWidthMm = medianWidth ?: uiState.faceWidthMm,
+            )
+            maybeRefreshFits()
+        }
+    }
+
+    override fun onEmpty(inputImageWidth: Int, inputImageHeight: Int) {
+        smoother.reset()
+        runOnUiThread {
+            uiState = uiState.copy(faceVisible = false, placement = null, imageWidth = inputImageWidth, imageHeight = inputImageHeight)
+        }
+    }
+
+    override fun onError(error: String) {
+        runOnUiThread { uiState = uiState.copy(message = getString(R.string.landmarker_failed, error)) }
+    }
+
+    /** Median of the last face widths: one frame's value is too noisy to rate with. Tracking thread. */
+    private fun rememberFaceWidth(mm: Double): Double {
+        faceWidths.addLast(mm)
+        while (faceWidths.size > FACE_WIDTH_WINDOW) faceWidths.removeFirst()
+        val sorted = faceWidths.sorted()
+        return sorted[sorted.size / 2]
+    }
+
+    /** Ratings follow the face width, but at most once a second so the list does not jump about. */
+    private fun maybeRefreshFits() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastFitUpdateMs < FIT_REFRESH_MS) return
+        lastFitUpdateMs = now
+        refreshFits()
+    }
+
+    private companion object {
+        const val TAG = "TryOnActivity"
+        const val KEY_TRYING_ON = "trying_on"
+        const val MAX_YAW_DEG = 25.0
+        const val FACE_WIDTH_WINDOW = 45
+        const val FIT_REFRESH_MS = 1000L
     }
 }

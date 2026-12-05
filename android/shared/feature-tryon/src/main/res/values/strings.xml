@@ -1,9 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Server address used until it is changed in a debug build. With "adb reverse tcp:8000 tcp:8000"
+         the phone's 127.0.0.1:8000 reaches the laptop's server. -->
+    <string name="tryon_default_server_url" translatable="false">http://127.0.0.1:8000</string>
+
+    <!-- PD entry -->
     <string name="tryon_title">Virtual try-on</string>
+    <string name="tryon_pd_intro">First, your PD. The try-on uses it to rate how well each frame fits you.</string>
     <string name="tryon_pd_label">Your PD (mm)</string>
     <string name="tryon_pd_hint">Type the PD measured by the Oyoon PD app, for example 63.5.</string>
     <string name="tryon_pd_invalid">Enter a number between %1$.0f and %2$.0f mm.</string>
-    <string name="tryon_pd_set">PD set to %1$.1f mm.</string>
-    <string name="tryon_not_built">The try-on camera view comes in S4-AND-1.</string>
+    <string name="tryon_continue">Try on glasses</string>
+    <string name="tryon_server_label">Server (debug)</string>
+    <string name="tryon_camera_needed">Camera permission is needed to show glasses on your face.</string>
+    <string name="landmarker_failed">Face tracking failed to start: %1$s</string>
+
+    <!-- Try-on screen -->
+    <string name="tryon_pd_chip">PD %1$.1f mm</string>
+    <string name="tryon_change_pd">Change PD</string>
+    <string name="tryon_loading">Loading frames…</string>
+    <string name="tryon_offline">Offline: showing saved frames</string>
+    <string name="tryon_failed">Could not load frames: %1$s</string>
+    <string name="tryon_retry">Retry</string>
+    <string name="tryon_no_frames">No frames in the catalogue yet.</string>
+    <string name="tryon_no_face">Look at the screen</string>
+    <string name="tryon_no_sprite">No picture for this frame yet</string>
+    <string name="tryon_sort_fit">Best fit first</string>
+    <string name="tryon_sort_catalogue">Catalogue order</string>
+    <string name="tryon_price">Rs %1$,d</string>
+    <string name="tryon_sizes">%1$d□%2$d-%3$d · %4$s · %5$s</string>
+
+    <!-- Ratings -->
+    <string name="rating_good">Good fit</string>
+    <string name="rating_ok">OK fit</string>
+    <string name="rating_poor">Poor fit</string>
+    <string name="rating_not_rated">Not rated yet</string>
+    <string name="rating_bands_missing">Fit ratings are not set up yet (tolerance bands are placeholders).</string>
+    <string name="check_pd">PD</string>
+    <string name="check_width">Width</string>
+    <string name="check_value">%1$+.1f mm</string>
+    <string name="check_waiting_face">measuring your face…</string>
+    <string name="miss_pd_small">frame PD is smaller than yours</string>
+    <string name="miss_pd_large">frame PD is larger than yours</string>
+    <string name="miss_width_small">narrower than your face</string>
+    <string name="miss_width_large">wider than your face</string>
 </resources>

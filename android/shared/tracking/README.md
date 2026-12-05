@@ -19,7 +19,9 @@ Android library (owned by the Android devs): turns front-camera frames into `:sh
 
 Root package `oyoon.tracking`. Depends on `:shared:core` (exposed as `api`).
 
-CameraX binding still lives in `feature-measure`'s `MeasureActivity`. Move it here as a reusable
-class when try-on needs the live camera (S4-AND-1), instead of copying it.
+- `src/main/kotlin/camera/FrontCamera.kt`: front camera preview + RGBA analysis stream, shared by
+  the measure and try-on screens; `AnalysisResolution` (640×480 / 1280×720 / 1920×1080) and
+  `BoundCamera` (actual buffer size and focal length in pixels).
+- `src/main/kotlin/camera/FocalLength.kt`: focal length in pixels from Camera2.
 
 Some code is adapted from the MediaPipe samples (Apache 2.0). See [NOTICE.md](NOTICE.md).

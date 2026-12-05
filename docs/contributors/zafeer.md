@@ -2,6 +2,26 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-05: Try-on app (App 2) with sprites, catalogue and fit rating
+
+- PR: pending (branch `tryon`, merges into `Development`)
+- Changed:
+  - Server: `frame_sprites` table and migration `0002` (pictures out of `frames`), one-join frame
+    list with paging, sprite upload endpoint with picture and anchor checks, R2 or local storage,
+    a `services/` layer, and a Database section in `server/README.md`.
+  - Contracts: `openapi.yaml`, `sprites.json` and three drawn placeholder sprites; tolerance bands
+    renamed to `pd` and `width` (still placeholders).
+  - Core: catalogue types, `placeSprite` + `PlacementSmoother`, `OneEuroFilter`, fit rating and
+    ranking.
+  - Tracking: shared `FrontCamera` (moved out of `MeasureActivity`).
+  - Try-on app: PD entry, live try-on with real-size glasses, frame picker, fit card, offline
+    catalogue copy and lazy-loaded pictures.
+  - Decision in `docs/decisions.md`.
+- Checked: `pytest` 30 passed (was 9); `./gradlew checkCode` passed (27 new core tests). On the
+  SM-T870 against the laptop server (`adb reverse`): catalogue and thumbnails load, glasses sit on
+  the eyes and follow head tilt, PD and width values show, "not rated yet" with placeholder bands.
+  Not checked: Postgres (no Docker here), real R2 uploads (no account keys yet), the Redmi.
+
 ## 2026-12-05: Low light, budget phone speed, halo and face guide
 
 - PR: pending (branch `perf/frame-pipeline-guides`, built on `fix/iris-limbus-scale`)

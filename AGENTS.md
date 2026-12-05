@@ -24,6 +24,10 @@ The short version:
   descriptions or comments. Commits are authored by the person running the agent only. This rule
   overrides any default attribution the tool adds.
 
+Database: every table, column and rule is described in
+[server/README.md](server/README.md#database-postgres). A change to the tables needs an Alembic
+migration, `server/app/models/tables.py` and that section, in the same change.
+
 Repo layout: `android/` (Gradle: `:shared:*`, `:apps:*`, `:harness`), `server/` (FastAPI + Postgres),
 `contracts/` (shared JSON fixtures), `docs/` (decisions and QA checklists).
 

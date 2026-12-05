@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: Oyoon API
+  version: 0.2.0
+  description: >
+    Catalogue for the try-on app. The phone only reads (GET). Sprite uploads are for the team
+    and need the admin key. Sprite pictures are not served by this API: sprite_url points to
+    Cloudflare R2 (or to the API's /sprites folder in local development).
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /frames:
+    get:
+      summary: Approved frames, each with its current front sprite
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Frames ordered by id
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Frame" }
+  /frames/{frame_id}:
+    get:
+      summary: One approved frame
+      parameters:
+        - { name: frame_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The frame
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Frame" }
+        "404":
+          description: No approved frame with this id
+  /tolerance-bands:
+    get:
+      summary: Fit rating bands (contracts/tolerance-bands.json)
+      responses:
+        "200":
+          description: All bands
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ToleranceBand" }
+  /admin/frames/{frame_id}/sprites:
+    post:
+      summary: Upload a new sprite version for a frame and make it current
+      parameters:
+        - { name: frame_id, in: path, required: true, schema: { type: string } }
+        - { name: X-Admin-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, anchors]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG with transparency, 1000-2000 px wide, at most 1 MB
+                anchors:
+                  type: string
+                  description: Anchors JSON (see Anchors), as text
+                view:
+                  type: string
+                  enum: [front]
+                  default: front
+      responses:
+        "201":
+          description: Sprite stored and made current
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sprite" }
+        "401": { description: Missing or wrong admin key }
+        "404": { description: No frame with this id (approved or not) }
+        "422": { description: Picture or anchors break the rules }
+        "503": { description: Uploads are turned off (no ADMIN_API_KEY on the server) }
+components:
+  schemas:
+    Point:
+      type: array
+      description: "[x, y] as fractions of the sprite's width and height, 0 to 1"
+      items: { type: number, minimum: 0, maximum: 1 }
+      minItems: 2
+      maxItems: 2
+    Anchors:
+      type: object
+      required: [bridge, lens_left, lens_right, hinge_left, hinge_right]
+      properties:
+        bridge: { $ref: "#/components/schemas/Point" }
+        lens_left: { $ref: "#/components/schemas/Point" }
+        lens_right: { $ref: "#/components/schemas/Point" }
+        hinge_left: { $ref: "#/components/schemas/Point" }
+        hinge_right: { $ref: "#/components/schemas/Point" }
+    Frame:
+      type: object
+      required: [id, name, lens_width_mm, lens_height_mm, bridge_mm, temple_length_mm,
+                 total_width_mm, shape, material, colour, price_rs, sprite_url, anchors]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        lens_width_mm: { type: integer }
+        lens_height_mm: { type: number }
+        bridge_mm: { type: integer }
+        temple_length_mm: { type: integer }
+        total_width_mm: { type: number, description: Full front width; the sprite's full width }
+        shape: { type: string }
+        material: { type: string }
+        colour: { type: string }
+        price_rs: { type: integer }
+        sprite_url: { type: [string, "null"], description: Current front sprite, null if none }
+        anchors:
+          oneOf:
+            - { $ref: "#/components/schemas/Anchors" }
+            - { type: "null" }
+    Sprite:
+      type: object
+      properties:
+        frame_id: { type: string }
+        view: { type: string }
+        version: { type: integer }
+        storage_key: { type: string, example: frames/f-0007/front-v2.png }
+        width_px: { type: integer }
+        height_px: { type: integer }
+        anchors: { $ref: "#/components/schemas/Anchors" }
+        is_current: { type: boolean }
+        sprite_url: { type: string }
+    ToleranceBand:
+      type: object
+      properties:
+        check: { type: string, enum: [pd, width] }
+        good_min_mm: { type: number }
+        good_max_mm: { type: number }
+        ok_min_mm: { type: number }
+        ok_max_mm: { type: number }
+        source: { type: string }

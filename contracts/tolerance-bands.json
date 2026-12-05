@@ -1,18 +1,18 @@
 [
   {
-    "check": "placeholder-1",
+    "check": "pd",
     "good_min_mm": 0.0,
     "good_max_mm": 0.0,
     "ok_min_mm": 0.0,
     "ok_max_mm": 0.0,
-    "source": "PLACEHOLDER - QA to replace with a real band and its source"
+    "source": "PLACEHOLDER - QA to replace with a real band and its source. Value checked: frame PD (lens_width_mm + bridge_mm) minus the user's PD, in mm."
   },
   {
-    "check": "placeholder-2",
+    "check": "width",
     "good_min_mm": 0.0,
     "good_max_mm": 0.0,
     "ok_min_mm": 0.0,
     "ok_max_mm": 0.0,
-    "source": "PLACEHOLDER - QA to replace with a real band and its source"
+    "source": "PLACEHOLDER - QA to replace with a real band and its source. Value checked: frame total_width_mm minus the user's face width (landmarks 234 to 454), in mm."
   }
 ]

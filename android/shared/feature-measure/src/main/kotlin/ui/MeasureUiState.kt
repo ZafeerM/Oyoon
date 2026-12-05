@@ -1,6 +1,5 @@
 package oyoon.feature.measure.ui
 
-import androidx.camera.core.AspectRatio
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import oyoon.core.capture.CaptureState
 import oyoon.core.gate.RejectReason
@@ -32,11 +31,4 @@ sealed interface ChipStatus {
     data object Searching : ChipStatus
     data object Accepted : ChipStatus
     data class Rejected(val reason: RejectReason) : ChipStatus
-}
-
-/** Analysis resolutions selectable from the debug bar, in landscape (sensor) terms. */
-enum class AnalysisResolution(val width: Int, val height: Int, val aspectRatio: Int) {
-    VGA(640, 480, AspectRatio.RATIO_4_3),
-    HD(1280, 720, AspectRatio.RATIO_16_9),
-    FULL_HD(1920, 1080, AspectRatio.RATIO_16_9),
 }
