@@ -1,5 +1,5 @@
 # Local stack: docker compose up --build  (from server/)
-# Storage (S3-compatible) and the worker are added with their own tasks; see docs/decisions.md.
+# Secrets (R2 keys, admin key) go in server/.env, which git ignores. See server/README.md.
 services:
   api:
     build: .
@@ -8,9 +8,19 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://oyoon:oyoon@postgres:5432/oyoon
       CONTRACTS_DIR: /contracts
+      # Without R2 the API serves sprites from this folder under /sprites.
+      LOCAL_SPRITES_DIR: /sprites
+      SPRITE_BASE_URL: ${SPRITE_BASE_URL:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
     volumes:
-      # Catalogue and tolerance bands for: docker compose exec api python -m app.seed
+      # Catalogue, sprite rows and tolerance bands for: docker compose exec api python -m app.seed
       - ../contracts:/contracts:ro
+      # Placeholder sprites. Writable, so local uploads (no R2) land here as new versions.
+      - ../contracts/fixtures/sprites:/sprites
     depends_on:
       postgres:
         condition: service_healthy

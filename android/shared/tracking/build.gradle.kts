@@ -33,6 +33,9 @@ dependencies {
     api(project(":shared:core"))
     api(libs.mediapipe.tasks.vision)
     api(libs.camerax.camera2)
+    // FrontCamera takes a PreviewView and binds to a lifecycle.
+    api(libs.camerax.lifecycle)
+    api(libs.camerax.view)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

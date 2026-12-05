@@ -4,6 +4,41 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Try-on app: sprites in R2, frame_sprites table, real-size placement (DECIDED)
+
+**Question:** How does App 2 (try-on) store glasses pictures and show them on the face?
+
+**Decision:**
+
+- **Database stays Postgres.** Product details stay in `frames`; pictures move to a new
+  `frame_sprites` table (one row per version: `storage_key`, size, anchors, `is_current`), so a new
+  picture never overwrites the old one and side views can be added later. Migration `0002` moves
+  any existing `sprite_key` / `anchors`. MongoDB was not chosen: the data is small and relational,
+  and Postgres JSONB already covers the free-form anchors.
+- **Pictures in Cloudflare R2** (bucket `oyoon-sprites`, public read, S3-compatible, no egress fee).
+  Without R2 settings the API serves `contracts/fixtures/sprites/` under `/sprites`, for local
+  testing. Keys `frames/<id>/<view>-v<version>.png` are never reused, so phones cache them forever.
+- **Anchors are fractions (0–1)** of the picture, so resizing never breaks them.
+- **`GET /frames` keeps its response** and gains `limit` / `offset`. It reads frames and their
+  current sprite in one join; no ORM lazy loading. Pictures are what is lazy-loaded, in the app.
+- **Uploads:** `POST /admin/frames/{id}/sprites` with an admin key; PNG with transparency,
+  1000–2000 px wide, at most 1 MB, valid anchors.
+- **Placement is real size:** the sprite's full width is drawn as `total_width_mm` at the live
+  iris scale, lens centres on the pupils (2 mm above, a starting value to tune), turned with the
+  eye line, smoothed with a One-Euro filter.
+- **Rating:** `pd` (frame PD = lens + bridge, minus user PD) and `width` (frame width minus face
+  width). Bands with a `PLACEHOLDER` source are not rated; the app says "not rated yet".
+- **PD is typed in** on the first screen for now; the PD app hands it over later.
+
+**Reason:** Small, testable steps on the existing stack. Nothing in the app depends on where
+pictures are hosted (only `SPRITE_BASE_URL` changes).
+
+**To do:** real sprites and anchors for real frames (the three sprites are drawn placeholders);
+QA fills in the `pd` and `width` bands with a source; tune `PUPIL_ABOVE_LENS_CENTRE_MM` on phones;
+run migration `0002` on Postgres (only checked on SQLite: no Docker on the build laptop).
+
+---
+
 ## 2026-12-05 — Final PD from a 5-second steady hold (DECIDED)
 
 **Question:** The live PD changes on every frame. Which number do we give the user as their PD?

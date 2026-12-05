@@ -14,9 +14,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -49,10 +51,47 @@ class Frame(Base):
     material: Mapped[str] = mapped_column(String(50))
     colour: Mapped[str] = mapped_column(String(50))
     price_rs: Mapped[int] = mapped_column(Integer)
-    # Object key in the sprites bucket, e.g. "f-0007/front.png"; null until a sprite exists.
-    sprite_key: Mapped[str | None] = mapped_column(String(300))
-    anchors: Mapped[dict[str, Any] | None] = mapped_column(JsonB)
     approved: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class FrameSprite(Base):
+    """One version of a frame's picture. The picture itself is in object storage (R2).
+
+    A new upload adds a version instead of overwriting, so old versions stay for rollback.
+    Exactly one version per frame and view is current; the app only sees the current one.
+    """
+
+    __tablename__ = "frame_sprites"
+    __table_args__ = (
+        UniqueConstraint("frame_id", "view", "version", name="uq_frame_sprites_version"),
+        # At most one current sprite per frame and view.
+        Index(
+            "uq_frame_sprites_current",
+            "frame_id",
+            "view",
+            unique=True,
+            postgresql_where=text("is_current"),
+            sqlite_where=text("is_current"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    frame_id: Mapped[str] = mapped_column(ForeignKey("frames.id", ondelete="CASCADE"))
+    # "front" for now; side views later.
+    view: Mapped[str] = mapped_column(String(20), default="front", server_default="front")
+    version: Mapped[int] = mapped_column(Integer)
+    # Object key in the sprites bucket, e.g. "frames/f-0007/front-v2.png".
+    storage_key: Mapped[str] = mapped_column(String(300))
+    width_px: Mapped[int] = mapped_column(Integer)
+    height_px: Mapped[int] = mapped_column(Integer)
+    # Key points as [x, y] fractions (0 to 1) of the picture: bridge, lens_left, lens_right,
+    # hinge_left, hinge_right. See contracts/fixtures/README.md.
+    anchors: Mapped[dict[str, Any]] = mapped_column(JsonB)
+    is_current: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

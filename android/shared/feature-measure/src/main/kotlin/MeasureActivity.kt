@@ -29,25 +29,16 @@ package oyoon.feature.measure
 import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.os.Build
-import android.util.Size
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.core.resolutionselector.AspectRatioStrategy
-import androidx.camera.core.resolutionselector.ResolutionSelector
-import androidx.camera.core.resolutionselector.ResolutionStrategy
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,11 +60,11 @@ import oyoon.core.measure.measureFrame
 import oyoon.core.model.FrameSample
 import oyoon.feature.measure.live.LiveMeasurer
 import oyoon.feature.measure.sound.Chimes
-import oyoon.feature.measure.ui.AnalysisResolution
 import oyoon.feature.measure.ui.ChipStatus
 import oyoon.feature.measure.ui.MeasureScreen
 import oyoon.feature.measure.ui.MeasureUiState
-import oyoon.tracking.camera.focalLengthPx
+import oyoon.tracking.camera.AnalysisResolution
+import oyoon.tracking.camera.FrontCamera
 import oyoon.tracking.landmarker.DelegateMode
 import oyoon.tracking.landmarker.FaceLandmarkerHelper
 import oyoon.tracking.landmarker.FrameSampler
@@ -94,7 +85,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     /** Single thread that creates, runs and closes the landmarker (needed for GPU). */
     private lateinit var backgroundExecutor: ExecutorService
     private lateinit var faceLandmarkerHelper: FaceLandmarkerHelper
-    private var cameraProvider: ProcessCameraProvider? = null
+    private lateinit var camera: FrontCamera
 
     /** Debug tools (FPS, resolution, iris px, labels) only in debuggable builds. */
     private var isDebugBuild = false
@@ -173,6 +164,20 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         chimes = Chimes()
         backgroundExecutor = Executors.newSingleThreadExecutor()
         faceLandmarkerHelper = FaceLandmarkerHelper(applicationContext, this, delegateMode)
+        camera = FrontCamera(
+            context = this,
+            lifecycleOwner = this,
+            previewView = previewView,
+            analyzerExecutor = backgroundExecutor,
+            analyzer = { image -> faceLandmarkerHelper.detectLiveStream(image, isFrontCamera = true) },
+            onBound = { bound ->
+                actualResolution = if (bound.bufferWidth > 0) "${bound.bufferWidth}×${bound.bufferHeight}" else "?"
+                focalPx = bound.focalLengthPx
+            },
+            onError = { e ->
+                uiState = uiState.copy(message = getString(R.string.landmarker_failed, e.message ?: "camera unavailable"))
+            },
+        )
 
         if (hasCameraPermission()) {
             startCamera()
@@ -219,7 +224,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         resetMeasurer = true
         cancelCapture()
         uiState = uiState.copy(face = null, status = ChipStatus.Searching, pdMm = null)
-        cameraProvider?.let { bindCameraUseCases(it) }
+        camera.bind(option)
     }
 
     /** Full screen brightness while measuring, so the halo lights the face; system brightness otherwise. */
@@ -304,73 +309,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun startCamera() {
-        if (cameraProvider != null) return
-        val providerFuture = ProcessCameraProvider.getInstance(this)
-        providerFuture.addListener({
-            val provider = providerFuture.get()
-            cameraProvider = provider
-            bindCameraUseCases(provider)
-        }, ContextCompat.getMainExecutor(this))
-    }
-
-    /** (Re)binds preview + analysis for the current [resolution]. */
-    private fun bindCameraUseCases(cameraProvider: ProcessCameraProvider) {
-        // Preview and analysis share one aspect ratio so they show the same field
-        // of view; otherwise the overlay would not line up with the preview.
-        val aspectRatioStrategy =
-            AspectRatioStrategy(resolution.aspectRatio, AspectRatioStrategy.FALLBACK_RULE_AUTO)
-
-        // The bound size is given in display orientation, so swap it in portrait.
-        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        val boundSize =
-            if (portrait) Size(resolution.height, resolution.width)
-            else Size(resolution.width, resolution.height)
-
-        val preview = Preview.Builder()
-            .setResolutionSelector(
-                ResolutionSelector.Builder().setAspectRatioStrategy(aspectRatioStrategy).build()
-            )
-            .build()
-            .also { it.surfaceProvider = previewView.surfaceProvider }
-
-        val imageAnalysis = ImageAnalysis.Builder()
-            .setResolutionSelector(
-                ResolutionSelector.Builder()
-                    .setAspectRatioStrategy(aspectRatioStrategy)
-                    .setResolutionStrategy(
-                        ResolutionStrategy(
-                            boundSize,
-                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                        )
-                    )
-                    .build()
-            )
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-            .build()
-            .also {
-                it.setAnalyzer(backgroundExecutor) { image ->
-                    faceLandmarkerHelper.detectLiveStream(image, isFrontCamera = true)
-                }
-            }
-
-        try {
-            cameraProvider.unbindAll()
-            val camera = cameraProvider.bindToLifecycle(
-                this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageAnalysis
-            )
-            // Buffer size as delivered by the sensor (landscape), e.g. 640x480.
-            val bufferSize = imageAnalysis.resolutionInfo?.resolution
-            actualResolution = bufferSize?.let { "${it.width}×${it.height}" } ?: "?"
-            focalPx = bufferSize?.let { focalLengthPx(camera.cameraInfo, it.width, it.height) }
-        } catch (e: Exception) {
-            Log.e(TAG, "Camera binding failed", e)
-            uiState = uiState.copy(
-                message = getString(R.string.landmarker_failed, e.message ?: "camera unavailable")
-            )
-        }
-    }
+    private fun startCamera() = camera.start(resolution)
 
     override fun onResults(resultBundle: FaceLandmarkerHelper.ResultBundle) {
         if (resetMeasurer) {
