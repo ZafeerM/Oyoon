@@ -4,6 +4,39 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Iris scale from the visible iris edge (DECIDED)
+
+**Question:** The app measured PD 10–12 mm too low for three people (55.1 mm against a machine
+PD of 64 mm on one test photo). Why, and how do we fix it?
+
+**Cause:** The iris centres from MediaPipe are accurate, but its iris edge points (469↔471,
+474↔476) sit outside the visible iris. On the test photo they gave 53.9 px against a visible
+iris of about 46–48 px, about 16% too wide. The scale is 11.7 mm ÷ iris px, so the scale and
+the PD came out about 15% too small.
+
+**Decision:**
+
+- Keep 11.7 mm. It is the average *visible* iris diameter (limbus to limbus), so it must be
+  paired with the visible width, not with MediaPipe's wider points.
+- Find the visible width from brightness: `FrameSampler` copies 5 pixel rows through each iris
+  centre; `:shared:core` (`measure/Limbus.kt`) finds the steepest dark-to-bright step on each side,
+  between 0.6 and 1.1 MediaPipe radii from the centre, with sub-pixel refinement, and takes the
+  median over the rows.
+- A width is used only when most rows give an edge pair, the steps are clear (≥ 2 luma/px), the
+  pair is centred, and the width is 70–100% of MediaPipe's. Both eyes found: their mean (unless
+  they differ by more than 10%). One eye: that eye. Otherwise: MediaPipe's width as before.
+- The gate still uses MediaPipe's widths (TOO_FAR, IRIS_MISMATCH, UNSTABLE are unchanged).
+
+**Result:** test photo `zafeer1.jpeg` on the SM-T870: visible iris 47.4 / 48.1 px, PD 62.3 mm
+(was 55.1 mm; machine 64 mm).
+
+**Reason:** Fixes the cause instead of tuning a constant to three people. Accuracy is limited by
+the pixels across the iris: at about 25 px (640×480 at arm's length) one pixel is about 4%, inside
+the ±3 mm we have recorded so far. The source of each frame's scale is logged (`OyoonFrame`,
+`scaleIris=...(LIMBUS_BOTH | LIMBUS_ONE | MEDIAPIPE)`) so we can see how often it falls back.
+
+---
+
 ## 2026-11-08 — Backend stack details (S2-BE-1, S2-BE-2)
 
 **Decisions:**

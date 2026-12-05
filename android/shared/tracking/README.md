@@ -7,7 +7,8 @@ Android library (owned by the Android devs): turns front-camera frames into `:sh
   (`setNumFaces(1)`, `RunningMode.LIVE_STREAM`, `setOutputFacialTransformationMatrixes(true)`,
   GPU with CPU fallback).
 - `src/main/kotlin/landmarker/FrameSampler.kt`: MediaPipe result to `FrameSample` (pixel landmarks,
-  raw transformation matrix, face brightness). No maths beyond pixel conversion.
+  raw transformation matrix, face brightness, pixel rows through each iris). No maths beyond pixel
+  conversion.
 - `src/main/kotlin/ui/FaceOverlay.kt`: Compose face mesh with highlighted irises and debug labels.
 - `src/main/assets/face_landmarker.task`: the model, committed so builds need no download step.
 - `src/main/AndroidManifest.xml`: camera permission and front-camera feature, merged into each app.

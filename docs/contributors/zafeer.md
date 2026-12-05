@@ -2,6 +2,17 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-05: Iris scale from the visible iris edge
+
+- PR: pending (branch `fix/iris-limbus-scale`)
+- Changed: PD read 10–12 mm low because MediaPipe's iris edge points are about 16% wider than the
+  visible iris. `FrameSampler` now copies pixel rows through each iris, and `:shared:core` finds
+  the visible edge from brightness (`measure/Limbus.kt`) and uses it with 11.7 mm for the scale,
+  falling back to MediaPipe's width when no clear edge is found. Gate unchanged. `OyoonFrame` and
+  `PdPipelineTest` log both widths and the scale source. Decision in `docs/decisions.md`.
+- Checked: `./gradlew checkCode` passed (new `LimbusTest`); `PdPipelineTest` on the SM-T870 with
+  `zafeer1.jpeg`: PD 62.3 mm (was 55.1, machine 64). Not yet checked live on the camera.
+
 ## 2026-11-30: PD pipeline test on a photo
 
 - PR: none (direct commit to `main`)

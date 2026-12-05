@@ -7,7 +7,8 @@ Used by every app (through `:shared:tracking` and the `:shared:feature-*` module
 - `model/`: data types
 - `geometry/`: points and distance helpers
 - `gate/`: validity gate
-- `measure/`: iris scale and measurements
+- `measure/`: iris scale and measurements. The scale uses the visible iris width found from
+  pixel brightness (`Limbus.kt`) and falls back to MediaPipe's iris points (see `docs/decisions.md`)
 - `filter/`: One-Euro filter
 - `fit/`: fit scoring and ranking
 
