@@ -6,6 +6,8 @@ Used by every app (through `:shared:tracking` and the `:shared:feature-*` module
 
 - `model/`: data types
 - `geometry/`: points and distance helpers
+- `capture/`: `PdCapture`, the Start → hold → final PD state machine (5 s steady hold, median
+  rounded to 0.5 mm)
 - `gate/`: validity gate
 - `measure/`: iris scale and measurements. The scale uses the visible iris width found from
   pixel brightness (`Limbus.kt`) and falls back to MediaPipe's iris points. PD is corrected from near to far PD with the camera

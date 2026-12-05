@@ -4,6 +4,31 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Final PD from a 5-second steady hold (DECIDED)
+
+**Question:** The live PD changes on every frame. Which number do we give the user as their PD?
+
+**Decision:** The user presses "Start PD scan". Then `PdCapture` (`:shared:core`, `capture/`)
+runs:
+
+- Aligning: wait for the first frame that passes every gate. Fail after 60 s with none.
+- Holding: a 5 s countdown. Each accepted frame adds its far PD. A gap of more than 1.2 s with
+  no accepted frame (the user moved) restarts the hold. Fail after 15 s of holding without a lock.
+- Lock, from the PDs of the last 5 s: at least 8 frames; drop outliers further than
+  max(3 × 1.4826 × MAD, 0.5 mm) from the median; the interquartile range of the rest must be
+  ≤ 1.5 mm. The final PD is their median, rounded to 0.5 mm.
+
+The screen shows the countdown ring, then the PD on a green card. Sounds are made in code
+(`feature-measure/sound/Chimes.kt`, no audio files): two notes on Start, "bop bop bop" when the
+hold starts, a soft tick each second, a three-note bell chime with a haptic tap on lock, and a
+soft falling pair for "hold still" (at most every 4 s) and for failure.
+
+**Reason:** The median of a steady window ignores single bad frames, and the spread limit stops a
+moving face from locking. 0.5 mm steps match how PD is written on a prescription and do not
+promise more than the ±3 mm we measure today.
+
+---
+
 ## 2026-12-05 — Face guide sized by camera distance, TOO_FAR at 24 px (DECIDED)
 
 **Question:** Same tester (PD 64 mm), both at 640×480: the SM-T870 read 63 mm, the Redmi 12C about

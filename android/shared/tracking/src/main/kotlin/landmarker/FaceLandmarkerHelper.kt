@@ -272,7 +272,7 @@ class FaceLandmarkerHelper(
         if (sent != null) delegate?.let { chooser.add(it, mediapipeMs) }
         try {
             if (result.faceLandmarks().isEmpty()) {
-                listener.onEmpty()
+                listener.onEmpty(input.width, input.height)
                 return
             }
             listener.onResults(
@@ -321,7 +321,8 @@ class FaceLandmarkerHelper(
 
     interface LandmarkerListener {
         fun onResults(resultBundle: ResultBundle)
-        fun onEmpty()
+        /** No face in the frame; the frame size still sizes the UI's face guide. */
+        fun onEmpty(inputImageWidth: Int, inputImageHeight: Int)
         fun onError(error: String)
     }
 

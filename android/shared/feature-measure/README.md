@@ -12,8 +12,12 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
   away; hints (centre, move closer, move back) use the measured distance and iris width. The
   preview shows the whole camera frame (FIT_CENTER).
 - Compose screen: status chip (green "Measuring…" when accepted, red with the reason when rejected,
-  grey when no face), and live PD = median of the last 15 accepted frames. PD only changes on
-  accepted frames.
+  grey when no face).
+- PD scan (`ui/CapturePanel.kt`): "Start PD scan" button, then a 5 s hold with a countdown ring,
+  then the final PD on a green card. `:shared:core`'s `PdCapture` decides when to lock and which
+  PD (see `docs/decisions.md`). Sounds and a haptic tap come from `sound/Chimes.kt`; they are made
+  in code, so there are no audio files. The live PD (median of the last 15 accepted frames) is
+  only shown in the debug text.
 - Logcat tag `OyoonFrame`: one line per frame with iris sizes (MediaPipe and visible edge), the
   iris width used for the scale and its source, angles, brightness, gate result, PD.
 
@@ -23,7 +27,9 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
   It is not declared in this module's manifest. Each app declares it as its launcher (see
   `apps/pd/src/main/AndroidManifest.xml`).
 - `src/main/kotlin/live/LiveMeasurer.kt`: gate state, live PD, Logcat line.
-- `src/main/kotlin/ui/`: `MeasureScreen.kt` (screen), `MeasureUiState.kt`.
+- `src/main/kotlin/ui/`: `MeasureScreen.kt` (screen), `MeasureUiState.kt`, `FaceGuide.kt`,
+  `CapturePanel.kt`.
+- `src/main/kotlin/sound/Chimes.kt`: capture sounds.
 - `src/main/res/values/strings.xml`: chip, PD and debug texts.
 
 Measurement, gating, filtering or fit logic belongs in `:shared:core`, not here.

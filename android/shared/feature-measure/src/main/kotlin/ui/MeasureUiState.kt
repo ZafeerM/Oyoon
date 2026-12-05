@@ -2,6 +2,7 @@ package oyoon.feature.measure.ui
 
 import androidx.camera.core.AspectRatio
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
+import oyoon.core.capture.CaptureState
 import oyoon.core.gate.RejectReason
 
 /** Everything the measurement screen shows. Replaced as a whole on every frame. */
@@ -11,8 +12,10 @@ data class MeasureUiState(
     val imageWidth: Int = 1,
     val imageHeight: Int = 1,
     val status: ChipStatus = ChipStatus.Searching,
-    /** Live PD from accepted frames only; keeps its last value while frames are rejected. */
+    /** Live PD from accepted frames only (debug text); the user sees [capture]'s final PD. */
     val pdMm: Double? = null,
+    /** Start button, hold countdown, final locked PD. */
+    val capture: CaptureState = CaptureState.Idle,
     /** Error or permission message, shown instead of the normal status. */
     val message: String? = null,
     /** Camera focal length in analysis-image pixels, or null; sizes the face guide oval. */

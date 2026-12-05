@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import oyoon.core.capture.CaptureState
 import oyoon.core.gate.RejectReason
 import oyoon.feature.measure.R
 import oyoon.tracking.landmarker.DelegateMode
@@ -37,7 +38,7 @@ import oyoon.tracking.ui.DrawTimer
 import oyoon.tracking.ui.FaceOverlay
 import oyoon.tracking.ui.OverlayMode
 
-private val ChipGreen = Color(0xFF2E7D32)
+private val ChipGreen = Color(0xFF1B9E4B)
 private val ChipRed = Color(0xFFC62828)
 private val ChipGrey = Color(0xFF424242)
 private val Scrim = Color(0x99000000)
@@ -61,6 +62,8 @@ fun MeasureScreen(
     onToggleLabels: () -> Unit,
     onOverlaySelected: (OverlayMode) -> Unit,
     onDelegateSelected: (DelegateMode) -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -86,7 +89,7 @@ fun MeasureScreen(
             FaceGuide(
                 oval = oval,
                 fit = fit,
-                accepted = state.status == ChipStatus.Accepted,
+                accepted = state.status == ChipStatus.Accepted || state.capture is CaptureState.Locked,
                 lowLight = lowLight,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -98,6 +101,8 @@ fun MeasureScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.message != null) {
                         StatusChip(state.message, ChipRed)
+                    } else if (state.capture is CaptureState.Locked) {
+                        StatusChip(stringResource(R.string.chip_locked), ChipGreen)
                     } else {
                         StatusChip(chipText(state.status), chipColour(state.status))
                         fitText(fit)?.let { StatusChip(it, ChipGrey) }
@@ -106,7 +111,10 @@ fun MeasureScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PdReadout(state.pdMm, live = state.status == ChipStatus.Accepted)
+                    CapturePanel(
+                        state.capture, onStart = onStart, onCancel = onCancel,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
                     if (isDebugBuild) {
                         DebugBar(
                             resolution, showLabels, overlayMode, delegateMode,
@@ -162,25 +170,6 @@ private fun chipColour(status: ChipStatus): Color = when (status) {
     ChipStatus.Searching -> ChipGrey
     ChipStatus.Accepted -> ChipGreen
     is ChipStatus.Rejected -> ChipRed
-}
-
-/** PD in mm; dimmed while the current frame is not accepted (the number is then the last good one). */
-@Composable
-private fun PdReadout(pdMm: Double?, live: Boolean) {
-    Column(
-        Modifier
-            .background(Scrim, RoundedCornerShape(16.dp))
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .alpha(if (live) 1f else 0.6f),
-    ) {
-        Text(stringResource(R.string.pd_label), color = Color.White, fontSize = 14.sp)
-        Text(
-            if (pdMm != null) stringResource(R.string.pd_value, pdMm) else stringResource(R.string.pd_none),
-            color = Color.White,
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
 }
 
 @Composable

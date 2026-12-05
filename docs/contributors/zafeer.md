@@ -16,6 +16,11 @@ Role: Group leader. _Fill in your main role._
 - Also: face guide sized from the camera focal length for about 21 cm, hints from measured
   distance and iris width, whole camera frame shown (FIT_CENTER), TOO_FAR raised to 24 px. The
   Redmi read about 59 mm at 44 cm (20 px irises) where the SM-T870 read 63 mm at 21 cm (27 px).
+- Also: "Start PD scan" button, 5 s hold with a countdown ring, final PD locked on a green card,
+  and soft sounds made in code (`Chimes`). `PdCapture` in `:shared:core` picks the final PD: the
+  median of the last 5 s of accepted frames, outliers dropped, spread ≤ 1.5 mm, rounded to 0.5 mm.
+  New `PdCaptureTest` (12 tests). Installed on the SM-T870; not yet tried with a face there, not
+  installed on the Redmi (`INSTALL_FAILED_USER_RESTRICTED`).
 - Checked: `./gradlew checkCode` passed (new `ConvergenceTest`); both `PdPipelineTest` tests passed
   on the SM-T870 (PD 62.3 mm, same landmarks as before; upright, sideways and repeated frames within
   0.25 mm; the test photo has no EXIF focal length, so it stays uncorrected). The app runs on the

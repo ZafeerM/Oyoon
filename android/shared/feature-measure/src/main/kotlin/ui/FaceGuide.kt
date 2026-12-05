@@ -56,7 +56,10 @@ object FaceGuideGeometry {
     const val DEFAULT_OVAL_FRACTION = 0.75f
 
     /** Oval height / width, about a face's proportions. */
-    const val OVAL_ASPECT = 1.35f
+    const val OVAL_ASPECT = 1.3f
+
+    /** Tallest oval, as a fraction of the screen height. */
+    const val MAX_OVAL_HEIGHT_FRACTION = 0.86f
 
     /** Oval centre height as a fraction of the screen height (a little above the middle). */
     const val OVAL_CENTRE_Y_FRACTION = 0.42f
@@ -83,9 +86,16 @@ object FaceGuideGeometry {
             val faceScreenPx = faceImagePx * PreviewMapping.scale(screen.width, screen.height, imageWidth, imageHeight)
             (faceScreenPx / FACE_FILL / screen.width).toFloat().coerceIn(MIN_OVAL_FRACTION, MAX_OVAL_FRACTION)
         }
-        val width = screen.width * fraction
-        val height = (width * OVAL_ASPECT).coerceAtMost(screen.height * 0.8f)
-        val centre = Offset(screen.width / 2f, screen.height * OVAL_CENTRE_Y_FRACTION)
+        var width = screen.width * fraction
+        var height = width * OVAL_ASPECT
+        // Landscape screens: keep the face shape and shrink both sides to fit the height.
+        val maxHeight = screen.height * MAX_OVAL_HEIGHT_FRACTION
+        if (height > maxHeight) {
+            height = maxHeight
+            width = height / OVAL_ASPECT
+        }
+        val centreY = maxOf(screen.height * OVAL_CENTRE_Y_FRACTION, height / 2f + screen.height * 0.03f)
+        val centre = Offset(screen.width / 2f, centreY)
         return Rect(centre.x - width / 2f, centre.y - height / 2f, centre.x + width / 2f, centre.y + height / 2f)
     }
 

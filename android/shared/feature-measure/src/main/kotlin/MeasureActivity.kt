@@ -20,7 +20,8 @@
  * target aspect ratio; UI moved to Compose with a validity-gated live PD and
  * debug controls for analysis resolution, landmark labels, FPS and iris width;
  * full screen brightness while measuring; debug overlay and delegate switches
- * and per-stage timing.
+ * and per-stage timing; Start button, hold countdown and locked final PD with
+ * sounds and haptics.
  * Later moved from :app (MainActivity) to :shared:feature-measure (MeasureActivity).
  */
 package oyoon.feature.measure
@@ -32,7 +33,9 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.os.Build
 import android.util.Size
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,7 +53,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import oyoon.core.capture.CaptureState
+import oyoon.core.capture.PdCapture
 import oyoon.core.gate.GateResult
+import oyoon.core.gate.RejectReason
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
@@ -59,8 +65,10 @@ import oyoon.core.measure.eyeContrast
 import oyoon.core.measure.nearPdMm
 import oyoon.core.measure.nearToFarFactor
 import oyoon.core.measure.irisWidth
+import oyoon.core.measure.measureFrame
 import oyoon.core.model.FrameSample
 import oyoon.feature.measure.live.LiveMeasurer
+import oyoon.feature.measure.sound.Chimes
 import oyoon.feature.measure.ui.AnalysisResolution
 import oyoon.feature.measure.ui.ChipStatus
 import oyoon.feature.measure.ui.MeasureScreen
@@ -111,6 +119,15 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     /** Set on the main thread to ask the result thread to clear [liveMeasurer]. */
     @Volatile private var resetMeasurer = false
 
+    /** Start / final PD. Only touched on the MediaPipe result thread. */
+    private val capture = PdCapture()
+    /** Set on the main thread; applied by the result thread on the next frame. */
+    @Volatile private var captureRequest: CaptureRequest? = null
+    private enum class CaptureRequest { START, CANCEL }
+    private var lastHoldStillCueMs = 0L
+
+    private lateinit var chimes: Chimes
+
     private val requestCameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) startCamera()
@@ -148,9 +165,12 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
                 onToggleLabels = { showLabels = !showLabels },
                 onOverlaySelected = { overlayMode = it },
                 onDelegateSelected = ::selectDelegate,
+                onStart = ::startCapture,
+                onCancel = ::cancelCapture,
             )
         }
 
+        chimes = Chimes()
         backgroundExecutor = Executors.newSingleThreadExecutor()
         faceLandmarkerHelper = FaceLandmarkerHelper(applicationContext, this, delegateMode)
 
@@ -180,11 +200,13 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         setFullBrightness(false)
         backgroundExecutor.execute { faceLandmarkerHelper.close() }
         resetMeasurer = true
+        cancelCapture()
         uiState = uiState.copy(face = null, status = ChipStatus.Searching)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        chimes.release()
         backgroundExecutor.shutdown()
     }
 
@@ -195,6 +217,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         fpsCounter.reset()
         // Iris sizes change with resolution, so old history and PD frames no longer apply.
         resetMeasurer = true
+        cancelCapture()
         uiState = uiState.copy(face = null, status = ChipStatus.Searching, pdMm = null)
         cameraProvider?.let { bindCameraUseCases(it) }
     }
@@ -208,11 +231,72 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         }
     }
 
+    private fun startCapture() {
+        captureRequest = CaptureRequest.START
+        uiState = uiState.copy(capture = CaptureState.Aligning)
+        chimes.play(Chimes.Sound.START)
+    }
+
+    private fun cancelCapture() {
+        captureRequest = CaptureRequest.CANCEL
+        uiState = uiState.copy(capture = CaptureState.Idle)
+    }
+
+    /**
+     * Applies a pending Start/Cancel, feeds this frame's PD (null unless the gate accepted it)
+     * to [capture], and plays the sounds for what changed. Result thread only.
+     */
+    private fun stepCapture(sample: FrameSample?, gate: GateResult?): CaptureState {
+        val now = SystemClock.elapsedRealtime()
+        when (captureRequest) {
+            CaptureRequest.START -> capture.start(now)
+            CaptureRequest.CANCEL -> capture.cancel()
+            null -> Unit
+        }
+        captureRequest = null
+        val before = capture.state
+        val framePd = if (gate == GateResult.Accepted && sample != null) measureFrame(sample).pdMm else null
+        val after = capture.onFrame(now, framePd)
+        playCues(before, after, gate, now)
+        return after
+    }
+
+    private fun playCues(before: CaptureState, after: CaptureState, gate: GateResult?, now: Long) {
+        when {
+            after is CaptureState.Locked && before !is CaptureState.Locked -> {
+                chimes.play(Chimes.Sound.LOCKED)
+                runOnUiThread { hapticConfirm() }
+            }
+            after is CaptureState.Failed && before !is CaptureState.Failed -> chimes.play(Chimes.Sound.FAILED)
+            after is CaptureState.Holding && before !is CaptureState.Holding -> chimes.play(Chimes.Sound.READY)
+            after is CaptureState.Holding && before is CaptureState.Holding &&
+                after.secondsLeft in 1 until before.secondsLeft -> chimes.play(Chimes.Sound.TICK)
+            after == CaptureState.Aligning && before is CaptureState.Holding -> holdStillCue(now, force = true)
+            (after == CaptureState.Aligning || after is CaptureState.Holding) &&
+                (gate as? GateResult.Rejected)?.reason == RejectReason.UNSTABLE -> holdStillCue(now, force = false)
+        }
+    }
+
+    /** "Hold still" sound, at most every [HOLD_STILL_CUE_MS] unless [force]d (the hold restarted). */
+    private fun holdStillCue(now: Long, force: Boolean) {
+        if (!force && now - lastHoldStillCueMs < HOLD_STILL_CUE_MS) return
+        lastHoldStillCueMs = now
+        chimes.play(Chimes.Sound.HOLD_STILL)
+    }
+
+    private fun hapticConfirm() {
+        val effect =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.LONG_PRESS
+        window.decorView.performHapticFeedback(effect)
+    }
+
     /** Debug: restarts the landmarker with [mode] (AUTO times GPU and CPU again). */
     private fun selectDelegate(mode: DelegateMode) {
         delegateMode = mode
         fpsCounter.reset()
         resetMeasurer = true
+        cancelCapture()
         backgroundExecutor.execute { faceLandmarkerHelper.changeDelegateMode(mode) }
     }
 
@@ -296,6 +380,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         val resultStart = SystemClock.uptimeMillis()
         val sample = FrameSampler.from(resultBundle, focalPx)?.takeIf { it.transformMatrix != null }
         val update = sample?.let(liveMeasurer::process)
+        val captureState = stepCapture(sample, update?.gate)
         val resultMs = SystemClock.uptimeMillis() - resultStart
         val fps = fpsCounter.tick()
         val debugLines = if (isDebugBuild) debugLines(resultBundle, sample, fps, resultMs) else emptyList()
@@ -316,6 +401,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
                 focalLengthPx = focal,
                 distanceMm = distanceMm,
                 irisPx = irisPx,
+                capture = captureState,
                 status = status,
                 // Only accepted frames change the PD; otherwise keep the last value.
                 pdMm = update?.pdMm ?: uiState.pdMm,
@@ -324,11 +410,16 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         }
     }
 
-    override fun onEmpty() {
+    override fun onEmpty(inputImageWidth: Int, inputImageHeight: Int) {
+        val captureState = stepCapture(null, null)
         val fps = fpsCounter.tick()
         val debugLines = if (isDebugBuild) debugLines(null, null, fps, 0L) else emptyList()
         runOnUiThread {
-            uiState = uiState.copy(face = null, status = ChipStatus.Searching, debugLines = debugLines)
+            uiState = uiState.copy(
+                face = null, status = ChipStatus.Searching, debugLines = debugLines, capture = captureState,
+                imageWidth = inputImageWidth, imageHeight = inputImageHeight, focalLengthPx = focalPx,
+                distanceMm = null, irisPx = null,
+            )
         }
     }
 
@@ -352,6 +443,11 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
                 bundle?.convertMs ?: 0L, bundle?.mediapipeMs ?: 0L, resultMs, drawTimer.lastMicros / 1000.0,
             ),
             getString(R.string.debug_resolution, resolution.width, resolution.height, actualResolution),
+        )
+        lines += getString(
+            R.string.debug_live_pd,
+            uiState.pdMm?.let { String.format(Locale.US, "%.1f mm", it) } ?: "-",
+            capture.state.toString(),
         )
         faceLandmarkerHelper.delegateReport.takeIf { it.isNotEmpty() }?.let {
             lines += getString(R.string.debug_delegate, it)
@@ -433,5 +529,6 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         private const val KEY_LABELS = "show_labels"
         private const val KEY_OVERLAY = "overlay_mode"
         private const val KEY_DELEGATE = "delegate_mode"
+        private const val HOLD_STILL_CUE_MS = 4_000L
     }
 }

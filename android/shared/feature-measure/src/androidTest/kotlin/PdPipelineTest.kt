@@ -92,7 +92,7 @@ class PdPipelineTest {
             resultReady.countDown()
         }
 
-        override fun onEmpty() {
+        override fun onEmpty(inputImageWidth: Int, inputImageHeight: Int) {
             noFace = true
             outcomes.offer("no face")
             resultReady.countDown()
