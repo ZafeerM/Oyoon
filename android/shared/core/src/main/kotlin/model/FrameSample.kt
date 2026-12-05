@@ -20,6 +20,10 @@ data class FrameSample(
     val transformMatrix: FloatArray? = null,
     /** Mean luma (0-255) of the face area, or null if not measured (gate then skips TOO_DARK). */
     val brightness: Double? = null,
+    /** Pixel rows through iris A, for the limbus edge finder; null if not sampled. */
+    val irisScanA: IrisScan? = null,
+    /** Pixel rows through iris B; null if not sampled. */
+    val irisScanB: IrisScan? = null,
 ) {
     init {
         require(imageWidth > 0 && imageHeight > 0) {
@@ -41,7 +45,9 @@ data class FrameSample(
             imageHeight == other.imageHeight &&
             landmarksPx == other.landmarksPx &&
             transformMatrix.contentEquals(other.transformMatrix) &&
-            brightness == other.brightness
+            brightness == other.brightness &&
+            irisScanA == other.irisScanA &&
+            irisScanB == other.irisScanB
 
     override fun hashCode(): Int {
         var h = imageWidth
@@ -49,6 +55,8 @@ data class FrameSample(
         h = 31 * h + landmarksPx.hashCode()
         h = 31 * h + transformMatrix.contentHashCode()
         h = 31 * h + brightness.hashCode()
+        h = 31 * h + irisScanA.hashCode()
+        h = 31 * h + irisScanB.hashCode()
         return h
     }
 

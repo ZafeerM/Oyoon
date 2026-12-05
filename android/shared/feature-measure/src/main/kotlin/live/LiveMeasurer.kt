@@ -8,6 +8,9 @@ import oyoon.core.gate.gate
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
+import oyoon.core.measure.irisWidth
+import oyoon.core.measure.limbusDiameterPxA
+import oyoon.core.measure.limbusDiameterPxB
 import oyoon.core.measure.measure
 import oyoon.core.model.FrameSample
 import oyoon.core.model.Snapshot
@@ -54,14 +57,17 @@ class LiveMeasurer(
             GateResult.Accepted -> "ACCEPTED"
             is GateResult.Rejected -> "REJECTED(${result.reason})"
         }
+        val scaleIris = irisWidth(sample)
         Log.d(
             TAG,
             String.format(
                 Locale.US,
-                "FrameSample %dx%d irisA=%.1fpx irisB=%.1fpx yaw=%.1f pitch=%.1f roll=%.1f " +
-                    "brightness=%.0f gate=%s livePd=%s",
+                "FrameSample %dx%d irisA=%.1fpx irisB=%.1fpx limbusA=%s limbusB=%s scaleIris=%.1fpx(%s) " +
+                    "yaw=%.1f pitch=%.1f roll=%.1f brightness=%.0f gate=%s livePd=%s",
                 sample.imageWidth, sample.imageHeight,
                 irisDiameterPxA(sample), irisDiameterPxB(sample),
+                pxText(limbusDiameterPxA(sample)), pxText(limbusDiameterPxB(sample)),
+                scaleIris.px, scaleIris.source,
                 pose?.yawDeg ?: Double.NaN, pose?.pitchDeg ?: Double.NaN, pose?.rollDeg ?: Double.NaN,
                 sample.brightness ?: Double.NaN,
                 gateText,
@@ -69,6 +75,8 @@ class LiveMeasurer(
             ),
         )
     }
+
+    private fun pxText(px: Double?) = px?.let { String.format(Locale.US, "%.1fpx", it) } ?: "-"
 
     companion object {
         const val TAG = "OyoonFrame"

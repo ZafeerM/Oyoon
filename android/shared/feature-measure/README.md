@@ -10,7 +10,8 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
 - Compose screen: status chip (green "Measuring…" when accepted, red with the reason when rejected,
   grey when no face), and live PD = median of the last 15 accepted frames. PD only changes on
   accepted frames.
-- Logcat tag `OyoonFrame`: one line per frame with iris sizes, angles, brightness, gate result, PD.
+- Logcat tag `OyoonFrame`: one line per frame with iris sizes (MediaPipe and visible edge), the
+  iris width used for the scale and its source, angles, brightness, gate result, PD.
 
 ## Layout
 

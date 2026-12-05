@@ -16,8 +16,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import oyoon.core.gate.GateConfig
 import oyoon.core.geometry.HeadPose
+import oyoon.core.measure.DEFAULT_IRIS_MM
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
+import oyoon.core.measure.irisWidth
+import oyoon.core.measure.limbusDiameterPxA
+import oyoon.core.measure.limbusDiameterPxB
 import oyoon.core.measure.measureFrame
 import oyoon.core.measure.mmPerPx
 import oyoon.core.model.Landmarks
@@ -154,6 +158,9 @@ class PdPipelineTest {
         // Step 4: :shared:core maths on this one frame.
         val irisA = irisDiameterPxA(sample)
         val irisB = irisDiameterPxB(sample)
+        val limbusA = limbusDiameterPxA(sample)
+        val limbusB = limbusDiameterPxB(sample)
+        val scaleIris = irisWidth(sample)
         val scale = mmPerPx(sample)
         val pose = HeadPose.fromMatrix(sample.transformMatrix!!)
         val frame = measureFrame(sample)
@@ -161,7 +168,20 @@ class PdPipelineTest {
         log(
             "Step 4  iris A=${fmt(irisA)} px, B=${fmt(irisB)} px (min mean ${limits.minIrisPx}), " +
                 "mismatch=${fmt(kotlin.math.abs(irisA - irisB) / maxOf(irisA, irisB))} " +
-                "(max ${limits.maxIrisMismatch}), mmPerPx=${fmt(scale, 4)}",
+                "(max ${limits.maxIrisMismatch}) [MediaPipe edge points, used by the gate]",
+        )
+        log(
+            "Step 4  limbus (visible iris edge) A=${limbusA?.let { fmt(it) } ?: "not found"} px, " +
+                "B=${limbusB?.let { fmt(it) } ?: "not found"} px; scale uses ${fmt(scaleIris.px)} px " +
+                "from ${scaleIris.source}, mmPerPx=${fmt(scale, 4)}",
+        )
+        val centresPx = kotlin.math.hypot(
+            sample.px(Landmarks.IRIS_B_CENTRE).x - sample.px(Landmarks.IRIS_A_CENTRE).x,
+            sample.px(Landmarks.IRIS_B_CENTRE).y - sample.px(Landmarks.IRIS_A_CENTRE).y,
+        )
+        log(
+            "Step 4  iris centres ${fmt(centresPx)} px apart; PD with MediaPipe width would be " +
+                "${fmt(centresPx * DEFAULT_IRIS_MM / ((irisA + irisB) / 2))} mm",
         )
         log(
             "Step 4  yaw=${fmt(pose.yawDeg)} (max ${limits.maxYawDeg}), " +
