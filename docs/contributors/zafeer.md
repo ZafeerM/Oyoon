@@ -10,9 +10,14 @@ Role: Group leader. _Fill in your main role._
   once per phone (AUTO); per-stage timing and overlay/delegate switches in debug builds; full
   screen brightness, white halo and oval face guide with positioning hints. Decision in
   `docs/decisions.md`.
-- Checked: `./gradlew checkCode` passed; both `PdPipelineTest` tests passed on the SM-T870 (PD 62.3 mm,
-  same landmarks as before; upright, sideways and repeated frames within 0.25 mm). Not checked live:
-  the wireless adb link dropped while installing the app. Not run on the Redmi 12C.
+- Also: PD is now the far PD. The tester's 66 mm read 62 mm because the eyes turn inward when
+  looking at the tablet about 20 cm away; the camera focal length (Camera2) gives the distance and
+  `measureFrame` corrects near to far PD. Expected 62.0 to about 65.0 mm on the logged frames.
+- Checked: `./gradlew checkCode` passed (new `ConvergenceTest`); both `PdPipelineTest` tests passed
+  on the SM-T870 (PD 62.3 mm, same landmarks as before; upright, sideways and repeated frames within
+  0.25 mm; the test photo has no EXIF focal length, so it stays uncorrected). The app runs on the
+  SM-T870 and logs a camera distance of about 40 cm. Not yet re-measured against the tester's 66 mm.
+  Not run on the Redmi 12C.
 
 ## 2026-12-05: Iris scale from the visible iris edge
 

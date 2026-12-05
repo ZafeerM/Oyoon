@@ -8,7 +8,8 @@ Used by every app (through `:shared:tracking` and the `:shared:feature-*` module
 - `geometry/`: points and distance helpers
 - `gate/`: validity gate
 - `measure/`: iris scale and measurements. The scale uses the visible iris width found from
-  pixel brightness (`Limbus.kt`) and falls back to MediaPipe's iris points (see `docs/decisions.md`)
+  pixel brightness (`Limbus.kt`) and falls back to MediaPipe's iris points. PD is corrected from near to far PD with the camera
+  distance when the focal length is known (`Convergence.kt`). See `docs/decisions.md`
 - `filter/`: One-Euro filter
 - `fit/`: fit scoring and ranking
 

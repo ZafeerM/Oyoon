@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 import oyoon.core.gate.GateConfig
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.DEFAULT_IRIS_MM
+import oyoon.core.measure.cameraDistanceMm
+import oyoon.core.measure.nearPdMm
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
 import oyoon.core.measure.irisWidth
@@ -158,7 +160,9 @@ class PdPipelineTest {
         )
 
         // Step 3: MediaPipe result -> FrameSample (normalized -> pixels, matrix, brightness).
-        val sample = FrameSampler.from(result)
+        // The live app gets the focal length from the camera; for a photo, from its EXIF.
+        val focalPx = exifFocalLengthPx(jpegBytes, result.inputImageWidth, result.inputImageHeight)
+        val sample = FrameSampler.from(result, focalPx)
         assertNotNull("FrameSampler returned no sample (fewer than ${Landmarks.COUNT} landmarks?)", sample)
         sample!!
         assertNotNull("no facial transformation matrix; the gate needs it", sample.transformMatrix)
@@ -202,7 +206,15 @@ class PdPipelineTest {
                 "pitch=${fmt(pose.pitchDeg)} (max ${limits.maxPitchDeg}), " +
                 "roll=${fmt(pose.rollDeg)} (max ${limits.maxRollDeg})",
         )
-        log("Step 4  per-frame PD=${fmt(frame.pdMm)} mm, face width=${fmt(frame.faceWidthMm)} mm")
+        val distance = cameraDistanceMm(sample)
+        log(
+            "Step 4  focal=${focalPx?.let { fmt(it, 0) } ?: "not in EXIF"} px, camera distance=" +
+                "${distance?.let { fmt(it / 10.0) + " cm" } ?: "unknown"}; near PD (as seen)=${fmt(nearPdMm(sample))} mm",
+        )
+        log(
+            "Step 4  per-frame PD=${fmt(frame.pdMm)} mm${if (distance != null) " (far PD)" else " (no distance: near PD)"}, " +
+                "face width=${fmt(frame.faceWidthMm)} mm",
+        )
 
         // Step 5: gate + live PD, exactly as MeasureActivity.onResults runs it.
         val measurer = LiveMeasurer()
@@ -250,6 +262,16 @@ class PdPipelineTest {
             bitmap, 0, 0, bitmap.width, bitmap.height,
             android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, false,
         )
+
+    /**
+     * Focal length in pixels of the upright [width] x [height] image, from the EXIF 35 mm
+     * equivalent focal length (defined on the 43.27 mm diagonal of a 35 mm frame). Null if absent.
+     */
+    private fun exifFocalLengthPx(jpegBytes: ByteArray, width: Int, height: Int): Double? {
+        val f35 = ExifInterface(jpegBytes.inputStream())
+            .getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)
+        return if (f35 <= 0) null else f35 * kotlin.math.hypot(width.toDouble(), height.toDouble()) / 43.27
+    }
 
     /** Clockwise degrees to turn the stored JPEG upright, from its EXIF orientation tag. */
     private fun exifRotationDegrees(jpegBytes: ByteArray): Int =

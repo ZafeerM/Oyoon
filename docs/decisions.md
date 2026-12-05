@@ -4,6 +4,36 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Report far PD: correct for the eyes turning inward (DECIDED)
+
+**Question:** On the SM-T870 a tester with a measured PD of 66 mm read 61–63 mm (median 62.0 over
+about 2,700 accepted frames at 1280×720). Why?
+
+**Cause:** Not noise and not the iris edge: the visible iris width was steady (0.90–0.91 of
+MediaPipe's, left and right eyes within 1%). The tester looks at the tablet about 20 cm away, so
+both eyes turn inward and the pupils move towards the nose. A pupillometer measures the far PD
+(eyes looking straight ahead). The app measured the near PD.
+
+**Geometry:** each eye turns about a centre about 10.5 mm behind the pupil. Looking at the camera,
+the pupil moves along the line from that centre to the camera, so in the image it sits where the
+centre of rotation appears. The centres are the far PD apart but 10.5 mm deeper than the iris that
+sets the scale, so far PD = measured PD × (D + 10.5) / D, with D the camera-to-iris distance.
+
+**Decision:**
+
+- `FrameSample.focalLengthPx`: the camera's focal length in analysis-image pixels, from Camera2
+  (focal length mm, sensor size, active array, stream crop). D = focal px × 11.7 mm / iris px.
+- `measureFrame` returns the far PD when D is known and between 8 cm and 1 m; otherwise the PD as
+  seen (as before). `nearPdMm` keeps the uncorrected value; both and D are logged.
+
+**Expected effect:** SM-T870 front camera: 2.61 mm lens, 3.59 mm wide sensor, 3264 px, so 930 px at
+1280×720. The tester's visible iris was about 50 px, so D ≈ 22 cm and the factor is 1.048:
+62.0 mm becomes about 65.0 mm (tester 66). The remaining ~1 mm is within the spread of real iris
+sizes around 11.7 mm (one standard deviation is about 0.5 mm, about 4%), which only a per-person
+reference (e.g. a card) could remove.
+
+---
+
 ## 2026-12-05 — Low light, speed on budget phones, face guide (DECIDED)
 
 **Questions:** Why does PD sometimes read low in poor light? Why do budget phones drop to

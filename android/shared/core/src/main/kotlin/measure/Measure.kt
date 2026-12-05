@@ -84,12 +84,24 @@ fun mmPerPx(sample: FrameSample, irisMm: Double = DEFAULT_IRIS_MM): Double {
     return irisMm / irisPx
 }
 
-/** Measurements of one frame. Bridge and temple width come in Sprint 3 and are 0.0. */
+/**
+ * PD as seen in the image (near PD: the eyes turned inward towards the camera), in mm,
+ * before [nearToFarFactor] is applied.
+ */
+fun nearPdMm(sample: FrameSample, irisMm: Double = DEFAULT_IRIS_MM): Double =
+    distance(sample.px(Landmarks.IRIS_A_CENTRE), sample.px(Landmarks.IRIS_B_CENTRE)) * mmPerPx(sample, irisMm)
+
+/**
+ * Measurements of one frame. The PD is the far PD (eyes looking straight ahead, as a
+ * pupillometer measures it) when the camera distance is known, else the near PD as seen.
+ * Bridge and temple width come in Sprint 3 and are 0.0.
+ */
 fun measureFrame(sample: FrameSample, irisMm: Double = DEFAULT_IRIS_MM): Measurements {
     val k = mmPerPx(sample, irisMm)
     fun mm(a: Int, b: Int) = distance(sample.px(a), sample.px(b)) * k
+    val farFactor = cameraDistanceMm(sample, irisMm)?.let(::nearToFarFactor) ?: 1.0
     return Measurements(
-        pdMm = mm(Landmarks.IRIS_A_CENTRE, Landmarks.IRIS_B_CENTRE),
+        pdMm = mm(Landmarks.IRIS_A_CENTRE, Landmarks.IRIS_B_CENTRE) * farFactor,
         bridgeMm = 0.0,
         faceWidthMm = mm(Landmarks.FACE_LEFT, Landmarks.FACE_RIGHT),
         templeWidthMm = 0.0,

@@ -34,8 +34,12 @@ object FrameSampler {
     private const val SCAN_HALF_WIDTH = 0.6
     private const val SCAN_MARGIN_PX = 3
 
-    /** Sample of the first face, or null if the result has no face or no iris points. */
-    fun from(bundle: FaceLandmarkerHelper.ResultBundle): FrameSample? {
+    /**
+     * Sample of the first face, or null if the result has no face or no iris points.
+     * [focalLengthPx] is the camera's focal length in pixels of this image, if known
+     * (see [oyoon.tracking.camera.focalLengthPx]); it lets :core correct near PD to far PD.
+     */
+    fun from(bundle: FaceLandmarkerHelper.ResultBundle, focalLengthPx: Double? = null): FrameSample? {
         val face = bundle.result.faceLandmarks().firstOrNull() ?: return null
         if (face.size < Landmarks.COUNT) return null
         val matrix = bundle.result.facialTransformationMatrixes()
@@ -48,7 +52,7 @@ object FrameSampler {
             imageWidth = bundle.inputImageWidth,
             imageHeight = bundle.inputImageHeight,
             transformMatrix = matrix,
-        )
+        ).copy(focalLengthPx = focalLengthPx)
         val bitmap = bundle.inputImage
         return sample.copy(
             brightness = faceBrightness(bitmap, sample),

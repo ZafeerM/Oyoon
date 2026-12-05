@@ -54,7 +54,10 @@ import oyoon.core.gate.GateResult
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
+import oyoon.core.measure.cameraDistanceMm
 import oyoon.core.measure.eyeContrast
+import oyoon.core.measure.nearPdMm
+import oyoon.core.measure.nearToFarFactor
 import oyoon.core.measure.irisWidth
 import oyoon.core.model.FrameSample
 import oyoon.feature.measure.live.LiveMeasurer
@@ -62,6 +65,7 @@ import oyoon.feature.measure.ui.AnalysisResolution
 import oyoon.feature.measure.ui.ChipStatus
 import oyoon.feature.measure.ui.MeasureScreen
 import oyoon.feature.measure.ui.MeasureUiState
+import oyoon.tracking.camera.focalLengthPx
 import oyoon.tracking.landmarker.DelegateMode
 import oyoon.tracking.landmarker.FaceLandmarkerHelper
 import oyoon.tracking.landmarker.FrameSampler
@@ -98,6 +102,8 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     // Read on the MediaPipe result thread, written on the main thread.
     @Volatile private var resolution = AnalysisResolution.VGA
     @Volatile private var actualResolution = "?"
+    /** Front camera focal length in analysis-image pixels; null if the camera does not say. */
+    @Volatile private var focalPx: Double? = null
     private val fpsCounter = FpsCounter()
 
     /** Gate + live PD. Only touched on the MediaPipe result thread. */
@@ -266,12 +272,13 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
 
         try {
             cameraProvider.unbindAll()
-            cameraProvider.bindToLifecycle(
+            val camera = cameraProvider.bindToLifecycle(
                 this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, imageAnalysis
             )
             // Buffer size as delivered by the sensor (landscape), e.g. 640x480.
-            actualResolution = imageAnalysis.resolutionInfo?.resolution
-                ?.let { "${it.width}×${it.height}" } ?: "?"
+            val bufferSize = imageAnalysis.resolutionInfo?.resolution
+            actualResolution = bufferSize?.let { "${it.width}×${it.height}" } ?: "?"
+            focalPx = bufferSize?.let { focalLengthPx(camera.cameraInfo, it.width, it.height) }
         } catch (e: Exception) {
             Log.e(TAG, "Camera binding failed", e)
             uiState = uiState.copy(
@@ -286,7 +293,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
             resetMeasurer = false
         }
         val resultStart = SystemClock.uptimeMillis()
-        val sample = FrameSampler.from(resultBundle)?.takeIf { it.transformMatrix != null }
+        val sample = FrameSampler.from(resultBundle, focalPx)?.takeIf { it.transformMatrix != null }
         val update = sample?.let(liveMeasurer::process)
         val resultMs = SystemClock.uptimeMillis() - resultStart
         val fps = fpsCounter.tick()
@@ -353,6 +360,14 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
                 R.string.debug_eye_contrast,
                 eyeContrast(sample)?.let { String.format(Locale.US, "%.0f", it) } ?: "-",
                 scaleIris.px, scaleIris.source.name,
+            )
+            val distance = cameraDistanceMm(sample)
+            lines += getString(
+                R.string.debug_distance,
+                distance?.let { String.format(Locale.US, "%.0f", it / 10.0) } ?: "-",
+                focalPx?.let { String.format(Locale.US, "%.0f", it) } ?: "-",
+                nearPdMm(sample),
+                distance?.let { String.format(Locale.US, "×%.3f", nearToFarFactor(it)) } ?: "none",
             )
             sample.transformMatrix?.let(HeadPose::fromMatrix)?.let { pose ->
                 lines += getString(

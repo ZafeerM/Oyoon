@@ -26,6 +26,11 @@ data class FrameSample(
     val irisScanA: IrisScan? = null,
     /** Pixel rows through iris B; null if not sampled. */
     val irisScanB: IrisScan? = null,
+    /**
+     * Camera focal length in pixels of this image, or null if not known. Needed to work out
+     * the camera distance, which corrects the PD for the eyes turning inward (near to far PD).
+     */
+    val focalLengthPx: Double? = null,
 ) {
     init {
         require(imageWidth > 0 && imageHeight > 0) {
@@ -55,7 +60,8 @@ data class FrameSample(
             transformMatrix.contentEquals(other.transformMatrix) &&
             brightness == other.brightness &&
             irisScanA == other.irisScanA &&
-            irisScanB == other.irisScanB
+            irisScanB == other.irisScanB &&
+            focalLengthPx == other.focalLengthPx
 
     override fun hashCode(): Int {
         var h = imageWidth
@@ -65,6 +71,7 @@ data class FrameSample(
         h = 31 * h + brightness.hashCode()
         h = 31 * h + irisScanA.hashCode()
         h = 31 * h + irisScanB.hashCode()
+        h = 31 * h + focalLengthPx.hashCode()
         return h
     }
 

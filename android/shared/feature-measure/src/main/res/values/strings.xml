@@ -38,6 +38,7 @@
     <string name="debug_stages">convert %1$d · mediapipe %2$d · result %3$d · draw %4$.1f ms</string>
     <string name="debug_delegate">delegate %1$s</string>
     <string name="debug_eye_contrast">eye contrast %1$s · scale iris %2$.1f px (%3$s)</string>
+    <string name="debug_distance">distance %1$s cm (focal %2$s px) · near PD %3$.1f mm · far %4$s</string>
     <string name="overlay_full">Mesh</string>
     <string name="overlay_irises">Irises</string>
     <string name="overlay_off">No overlay</string>
