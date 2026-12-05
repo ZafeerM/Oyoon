@@ -9,6 +9,9 @@ The short version:
   - `android/`: `./gradlew checkCode` (core tests + compile every app; makes no APKs). Build APKs
     only when asked: `./gradlew apks`
   - `server/` or `contracts/`: `pytest` from `server/` (the server has no CI yet)
+- Working branches merge into `Development` directly (no PR). Only `Development` → `main` and other
+  merges into `main` use a pull request. Dev builds come only from `Development`. Never delete
+  `Development`.
 - Never merge a pull request while its CI checks are queued, in progress or failing.
 - If you could not run a check, say which one and why. Do not report the work as verified.
 - Never skip, disable or delete tests to make a build pass.
