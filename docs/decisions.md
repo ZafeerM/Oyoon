@@ -4,6 +4,38 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Low light, speed on budget phones, face guide (DECIDED)
+
+**Questions:** Why does PD sometimes read low in poor light? Why do budget phones drop to
+2–3 FPS? How do we get users to the right position and light?
+
+**Decisions:**
+
+- **NO_IRIS_EDGE gate reason.** In the SM-T870 log, frames with face brightness under 100 missed the
+  visible iris edge 42–54% of the time (8% at normal light) and fell back to MediaPipe's iris
+  width, which reads PD about 15% low. Those frames are now rejected (`NO_IRIS_EDGE`, checked
+  last, only for frames that carry iris scans), so they never enter the PD median. Chip: "More
+  light on your eyes". `GateConfig.requireIrisEdge` turns it off. Eye contrast (white of the eye
+  minus iris luma) is logged to explain misses.
+- **No new bitmap per frame.** Frames are drawn upright and mirrored into a pool of up to 3 reused
+  bitmaps (freed when MediaPipe answers). Rotating inside MediaPipe (`setRotationDegrees`) was
+  not used: it would change the coordinate frame of the landmarks and the head-pose matrix the
+  gate reads. Landmarks are identical to before (checked with `PdPipelineTest`).
+- **GPU or CPU per phone.** In `AUTO` mode the first run times 15 frames on each (after 5 warm-up
+  frames) and saves the faster for the phone. Debug builds can force GPU or CPU.
+- **Stage timing** in debug builds: convert, MediaPipe, result handling, overlay draw.
+- **Overlay switch** in debug builds: full mesh / irises only / off.
+- **Halo and face guide.** Screen brightness goes to full while measuring, and everything outside an
+  oval face cut-out is a bright white halo that lights the face. The oval (50% of screen width)
+  places the face at roughly 30–40 cm, which limits the PD drop from the eyes turning inward
+  close up. Hints: centre, move closer, move back. The gate still decides what is measured.
+
+**To tune with phone tests:** oval size (`FaceGuideGeometry.OVAL_WIDTH_FRACTION`) against the
+TOO_FAR limit at 640×480, and whether the halo's reflection in the eye ever disturbs the edge finder
+(it should sit inside the pupil area).
+
+---
+
 ## 2026-12-05 — Iris scale from the visible iris edge (DECIDED)
 
 **Question:** The app measured PD 10–12 mm too low for three people (55.1 mm against a machine

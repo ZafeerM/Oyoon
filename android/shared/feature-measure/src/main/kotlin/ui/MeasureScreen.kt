@@ -4,6 +4,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +32,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import oyoon.core.gate.RejectReason
 import oyoon.feature.measure.R
+import oyoon.tracking.landmarker.DelegateMode
+import oyoon.tracking.ui.DrawTimer
 import oyoon.tracking.ui.FaceOverlay
+import oyoon.tracking.ui.OverlayMode
 
 private val ChipGreen = Color(0xFF2E7D32)
 private val ChipRed = Color(0xFFC62828)
@@ -37,9 +43,9 @@ private val ChipGrey = Color(0xFF424242)
 private val Scrim = Color(0x99000000)
 
 /**
- * Live measurement screen (S2-AND-2): camera preview with the face mesh, a
- * status chip and the live PD. Debug builds also get timing text, a
- * resolution switcher and a landmark label toggle.
+ * Live measurement screen (S2-AND-2): camera preview with the face mesh, a bright halo with
+ * an oval face guide, a status chip and the live PD. Debug builds also get timing text and
+ * switches for resolution, landmark labels, the overlay and the MediaPipe delegate.
  */
 @Composable
 fun MeasureScreen(
@@ -48,17 +54,36 @@ fun MeasureScreen(
     isDebugBuild: Boolean,
     showLabels: Boolean,
     resolution: AnalysisResolution,
+    overlayMode: OverlayMode,
+    delegateMode: DelegateMode,
+    drawTimer: DrawTimer,
     onResolutionSelected: (AnalysisResolution) -> Unit,
     onToggleLabels: () -> Unit,
+    onOverlaySelected: (OverlayMode) -> Unit,
+    onDelegateSelected: (DelegateMode) -> Unit,
 ) {
     MaterialTheme(colorScheme = darkColorScheme()) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+            val screen = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
+            val fit = FaceGuideGeometry.fit(screen, state.face, state.imageWidth, state.imageHeight)
+            val lowLight = (state.status as? ChipStatus.Rejected)?.reason.let {
+                it == RejectReason.TOO_DARK || it == RejectReason.NO_IRIS_EDGE
+            }
+
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
             FaceOverlay(
                 result = state.face,
                 imageWidth = state.imageWidth,
                 imageHeight = state.imageHeight,
                 showLabels = isDebugBuild && showLabels,
+                modifier = Modifier.fillMaxSize(),
+                mode = overlayMode,
+                drawTimer = drawTimer,
+            )
+            FaceGuide(
+                fit = fit,
+                accepted = state.status == ChipStatus.Accepted,
+                lowLight = lowLight,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -71,6 +96,7 @@ fun MeasureScreen(
                         StatusChip(state.message, ChipRed)
                     } else {
                         StatusChip(chipText(state.status), chipColour(state.status))
+                        fitText(fit)?.let { StatusChip(it, ChipGrey) }
                     }
                     if (isDebugBuild && state.debugLines.isNotEmpty()) DebugText(state.debugLines)
                 }
@@ -78,7 +104,10 @@ fun MeasureScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PdReadout(state.pdMm, live = state.status == ChipStatus.Accepted)
                     if (isDebugBuild) {
-                        DebugBar(resolution, showLabels, onResolutionSelected, onToggleLabels)
+                        DebugBar(
+                            resolution, showLabels, overlayMode, delegateMode,
+                            onResolutionSelected, onToggleLabels, onOverlaySelected, onDelegateSelected,
+                        )
                     }
                 }
             }
@@ -111,9 +140,19 @@ private fun chipText(status: ChipStatus): String = stringResource(
             RejectReason.IRIS_MISMATCH -> R.string.chip_iris_mismatch
             RejectReason.UNSTABLE -> R.string.chip_unstable
             RejectReason.TOO_DARK -> R.string.chip_too_dark
+            RejectReason.NO_IRIS_EDGE -> R.string.chip_no_iris_edge
         }
     }
 )
+
+/** Positioning hint under the chip, or null when the face fits the oval (or there is none). */
+@Composable
+private fun fitText(fit: FaceFit): String? = when (fit) {
+    FaceFit.NO_FACE, FaceFit.FITS -> null
+    FaceFit.OFF_CENTRE -> stringResource(R.string.guide_centre)
+    FaceFit.TOO_SMALL -> stringResource(R.string.guide_closer)
+    FaceFit.TOO_BIG -> stringResource(R.string.guide_back)
+}
 
 private fun chipColour(status: ChipStatus): Color = when (status) {
     ChipStatus.Searching -> ChipGrey
@@ -155,24 +194,55 @@ private fun DebugText(lines: List<String>) {
 private fun DebugBar(
     resolution: AnalysisResolution,
     showLabels: Boolean,
+    overlayMode: OverlayMode,
+    delegateMode: DelegateMode,
     onResolutionSelected: (AnalysisResolution) -> Unit,
     onToggleLabels: () -> Unit,
+    onOverlaySelected: (OverlayMode) -> Unit,
+    onDelegateSelected: (DelegateMode) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().background(Scrim, RoundedCornerShape(12.dp)),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val labels = mapOf(
-            AnalysisResolution.VGA to R.string.res_640,
-            AnalysisResolution.HD to R.string.res_1280,
-            AnalysisResolution.FULL_HD to R.string.res_1920,
-        )
-        for ((option, label) in labels) {
-            DebugButton(stringResource(label), selected = option == resolution) { onResolutionSelected(option) }
+    Column(Modifier.fillMaxWidth().background(Scrim, RoundedCornerShape(12.dp))) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val labels = mapOf(
+                AnalysisResolution.VGA to R.string.res_640,
+                AnalysisResolution.HD to R.string.res_1280,
+                AnalysisResolution.FULL_HD to R.string.res_1920,
+            )
+            for ((option, label) in labels) {
+                DebugButton(stringResource(label), selected = option == resolution) { onResolutionSelected(option) }
+            }
         }
-        DebugButton(stringResource(R.string.labels), selected = showLabels, onClick = onToggleLabels)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DebugButton(stringResource(R.string.labels), selected = showLabels, onClick = onToggleLabels)
+            // Each tap moves to the next mode; the button shows the current one.
+            DebugButton(stringResource(overlayLabel(overlayMode)), selected = overlayMode != OverlayMode.OFF) {
+                onOverlaySelected(OverlayMode.entries[(overlayMode.ordinal + 1) % OverlayMode.entries.size])
+            }
+            DebugButton(stringResource(delegateLabel(delegateMode)), selected = true) {
+                onDelegateSelected(DelegateMode.entries[(delegateMode.ordinal + 1) % DelegateMode.entries.size])
+            }
+        }
     }
+}
+
+private fun overlayLabel(mode: OverlayMode) = when (mode) {
+    OverlayMode.FULL -> R.string.overlay_full
+    OverlayMode.IRISES -> R.string.overlay_irises
+    OverlayMode.OFF -> R.string.overlay_off
+}
+
+private fun delegateLabel(mode: DelegateMode) = when (mode) {
+    DelegateMode.AUTO -> R.string.delegate_auto
+    DelegateMode.GPU -> R.string.delegate_gpu
+    DelegateMode.CPU -> R.string.delegate_cpu
 }
 
 @Composable

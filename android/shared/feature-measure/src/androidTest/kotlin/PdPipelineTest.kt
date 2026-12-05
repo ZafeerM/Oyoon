@@ -6,7 +6,6 @@ import android.media.ExifInterface
 import android.os.Build
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.google.mediapipe.tasks.core.Delegate
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertNotNull
@@ -24,14 +23,17 @@ import oyoon.core.measure.limbusDiameterPxA
 import oyoon.core.measure.limbusDiameterPxB
 import oyoon.core.measure.measureFrame
 import oyoon.core.measure.mmPerPx
+import oyoon.core.model.FrameSample
 import oyoon.core.model.Landmarks
 import oyoon.feature.measure.live.LiveMeasurer
+import oyoon.tracking.landmarker.DelegateMode
 import oyoon.tracking.landmarker.FaceLandmarkerHelper
 import oyoon.tracking.landmarker.FrameSampler
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
@@ -75,19 +77,28 @@ class PdPipelineTest {
     @Volatile private var noFace = false
     @Volatile private var landmarkerError: String? = null
 
+    /**
+     * Every frame's sample, made inside onResults (the frame bitmap is reused, so it is only
+     * valid there), or an error text. For tests that feed more than one frame.
+     */
+    private val outcomes = LinkedBlockingQueue<Any>()
+
     private val listener = object : FaceLandmarkerHelper.LandmarkerListener {
         override fun onResults(resultBundle: FaceLandmarkerHelper.ResultBundle) {
             bundle = resultBundle
+            outcomes.offer(FrameSampler.from(resultBundle) ?: "no sample")
             resultReady.countDown()
         }
 
         override fun onEmpty() {
             noFace = true
+            outcomes.offer("no face")
             resultReady.countDown()
         }
 
         override fun onError(error: String) {
             landmarkerError = error
+            outcomes.offer("error: $error")
             resultReady.countDown()
         }
     }
@@ -98,8 +109,10 @@ class PdPipelineTest {
         // The emulator's GL translator starts MediaPipe's GPU delegate but then fails at the
         // first inference (GL_INVALID_ENUM), so use CPU there. A real phone tries GPU first,
         // like the app.
-        val delegates = if (isEmulator()) listOf(Delegate.CPU) else listOf(Delegate.GPU, Delegate.CPU)
-        helper = FaceLandmarkerHelper(instrumentation.targetContext, listener, delegates)
+        // GPU mode still falls back to CPU if the GPU delegate cannot start. (AUTO would time
+        // GPU and CPU on live frames, which a single-photo test does not need.)
+        val mode = if (isEmulator()) DelegateMode.CPU else DelegateMode.GPU
+        helper = FaceLandmarkerHelper(instrumentation.targetContext, listener, mode)
         landmarkerThread.submit { helper.setup() }.get()
         log("Step 0  emulator=${isEmulator()}, landmarker delegate=${helper.delegate}")
     }
@@ -140,7 +153,8 @@ class PdPipelineTest {
         log(
             "Step 2  MediaPipe: input ${result.inputImageWidth}x${result.inputImageHeight}, " +
                 "${result.result.faceLandmarks().first().size} landmarks, " +
-                "inference ${result.inferenceTimeMs} ms",
+                "convert ${result.convertMs} ms, MediaPipe ${result.mediapipeMs} ms, " +
+                "total ${result.inferenceTimeMs} ms",
         )
 
         // Step 3: MediaPipe result -> FrameSample (normalized -> pixels, matrix, brightness).
@@ -196,6 +210,47 @@ class PdPipelineTest {
         log("Step 5  gate=${update.gate}, live PD=${update.pdMm?.let { "${fmt(it)} mm" } ?: "-"}")
     }
 
+    /**
+     * Checks the reused upright frames: the photo fed upright, then stored sideways with the
+     * matching rotation, then upright again must give the same per-frame PD.
+     */
+    @Test
+    fun rotatedAndRepeatedFramesGiveSamePd() {
+        val jpegBytes = instrumentation.context.assets.open(FramePath).use { it.readBytes() }
+        val decoded = BitmapFactory.decodeByteArray(
+            jpegBytes, 0, jpegBytes.size,
+            BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
+        ) ?: error("could not decode $FramePath as an image")
+        val upright = turn(decoded, exifRotationDegrees(jpegBytes))
+        // Stored a quarter turn anticlockwise, so it needs 90° clockwise to stand upright,
+        // like a camera sensor mounted sideways.
+        val sideways = turn(upright, 270)
+
+        val pds = listOf(upright to 0, sideways to 90, upright to 0).mapIndexed { i, (bitmap, rotation) ->
+            val sample = feed(bitmap, rotation, frameTimeMs = 1_000L * (i + 1))
+            measureFrame(sample).pdMm.also { log("Frame ${i + 1} rotation=$rotation: per-frame PD=${fmt(it, 2)} mm") }
+        }
+        // MediaPipe tracks from the previous frame, so allow a little difference.
+        for (pd in pds.drop(1)) org.junit.Assert.assertEquals(pds[0], pd, PD_TOLERANCE_MM)
+    }
+
+    /** Sends one frame and waits for its sample. */
+    private fun feed(bitmap: Bitmap, rotationDegrees: Int, frameTimeMs: Long): FrameSample {
+        landmarkerThread.submit { helper.detectBitmap(bitmap, rotationDegrees, isFrontCamera, frameTimeMs) }.get()
+        return when (val outcome = outcomes.poll(RESULT_TIMEOUT_S, TimeUnit.SECONDS)) {
+            null -> fail("MediaPipe gave no result within $RESULT_TIMEOUT_S s").let { error("unreachable") }
+            is FrameSample -> outcome
+            else -> fail("frame failed: $outcome").let { error("unreachable") }
+        }
+    }
+
+    private fun turn(bitmap: Bitmap, degrees: Int): Bitmap =
+        if (degrees == 0) bitmap
+        else Bitmap.createBitmap(
+            bitmap, 0, 0, bitmap.width, bitmap.height,
+            android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, false,
+        )
+
     /** Clockwise degrees to turn the stored JPEG upright, from its EXIF orientation tag. */
     private fun exifRotationDegrees(jpegBytes: ByteArray): Int =
         when (
@@ -217,5 +272,6 @@ class PdPipelineTest {
     private companion object {
         const val TAG = "PdPipelineTest"
         const val RESULT_TIMEOUT_S = 10L
+        const val PD_TOLERANCE_MM = 0.5
     }
 }

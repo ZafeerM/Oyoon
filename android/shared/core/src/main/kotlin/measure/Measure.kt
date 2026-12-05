@@ -30,6 +30,14 @@ fun limbusDiameterPxA(sample: FrameSample): Double? =
 fun limbusDiameterPxB(sample: FrameSample): Double? =
     sample.irisScanB?.let { limbusDiameterPx(it, sample.px(Landmarks.IRIS_B_CENTRE).x, irisDiameterPxB(sample)) }
 
+/** Mean [eyeContrast] of the scanned eyes, or null if neither eye was scanned. For logs. */
+fun eyeContrast(sample: FrameSample): Double? {
+    val a = sample.irisScanA?.let { eyeContrast(it, sample.px(Landmarks.IRIS_A_CENTRE).x, irisDiameterPxA(sample)) }
+    val b = sample.irisScanB?.let { eyeContrast(it, sample.px(Landmarks.IRIS_B_CENTRE).x, irisDiameterPxB(sample)) }
+    val both = listOfNotNull(a, b)
+    return if (both.isEmpty()) null else both.average()
+}
+
 /** Where a frame's iris width in pixels came from. */
 enum class IrisSource {
     /** Both visible iris edges found in the image (mean of both eyes). */
@@ -48,8 +56,11 @@ data class IrisWidth(val px: Double, val source: IrisSource)
 /**
  * Iris width used for the scale: the visible (limbus) width when found, else MediaPipe's.
  * Both eyes found: their mean, unless they differ by more than 10% (then MediaPipe's).
+ * Worked out once per frame and cached in the sample.
  */
-fun irisWidth(sample: FrameSample): IrisWidth {
+fun irisWidth(sample: FrameSample): IrisWidth = sample.irisWidthCache
+
+internal fun computeIrisWidth(sample: FrameSample): IrisWidth {
     val a = limbusDiameterPxA(sample)
     val b = limbusDiameterPxB(sample)
     return when {

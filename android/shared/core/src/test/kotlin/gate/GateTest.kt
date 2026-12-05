@@ -1,7 +1,9 @@
 package oyoon.core.gate
 
+import oyoon.core.fixtures.SyntheticIris
 import oyoon.core.fixtures.SyntheticSnapshot
 import oyoon.core.model.FrameSample
+import oyoon.core.model.IrisScan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -92,5 +94,31 @@ class GateTest {
             check(SyntheticSnapshot.frame().copy(transformMatrix = null))
         }
         assertEquals("gate needs the transformation matrix", e.message)
+    }
+
+    /** Flat rows: no iris edge can be found (very dim light). */
+    private fun flatScan(startX: Double) = IrisScan(startX, List(5) { IrisScan.Row(it - 2.0, List(80) { 60.0 }) })
+
+    @Test
+    fun `frame whose iris edges are not found is rejected as NO_IRIS_EDGE`() {
+        val frame = SyntheticSnapshot.frame().copy(irisScanA = flatScan(450.5), irisScanB = flatScan(750.5))
+        assertEquals(GateResult.Rejected(RejectReason.NO_IRIS_EDGE), check(frame))
+    }
+
+    @Test
+    fun `frame with one iris edge found is accepted`() {
+        val frame = SyntheticSnapshot.frame().copy(
+            irisScanA = SyntheticIris.scan(490.0, 21.5, halfWidthPx = 33.0),
+            irisScanB = flatScan(750.5),
+        )
+        assertEquals(GateResult.Accepted, check(frame))
+    }
+
+    @Test
+    fun `NO_IRIS_EDGE can be turned off`() {
+        val frame = SyntheticSnapshot.frame().copy(irisScanA = flatScan(450.5), irisScanB = flatScan(750.5))
+        val noEdgeCheck = cfg.copy(requireIrisEdge = false)
+        val state = GateState(noEdgeCheck).apply { repeat(noEdgeCheck.stabilityFrames) { record(SyntheticSnapshot.IRIS_PX) } }
+        assertEquals(GateResult.Accepted, gate(frame, noEdgeCheck, state))
     }
 }

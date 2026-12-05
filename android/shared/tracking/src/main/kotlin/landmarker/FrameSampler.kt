@@ -101,13 +101,16 @@ object FrameSampler {
         val bottom = points.maxOf { it.y }.toInt().coerceIn(0, bitmap.height - 1)
         if (right <= left || bottom <= top) return null
 
+        // One getPixels call per grid row is much cheaper than one getPixel call per point.
+        val rowWidth = right - left + 1
+        val row = IntArray(rowWidth)
         var sum = 0.0
         var count = 0
         for (gy in 0 until BRIGHTNESS_GRID) {
             val y = top + (bottom - top) * gy / (BRIGHTNESS_GRID - 1)
+            bitmap.getPixels(row, 0, rowWidth, left, y, rowWidth, 1)
             for (gx in 0 until BRIGHTNESS_GRID) {
-                val x = left + (right - left) * gx / (BRIGHTNESS_GRID - 1)
-                sum += luma(bitmap.getPixel(x, y))
+                sum += luma(row[(rowWidth - 1) * gx / (BRIGHTNESS_GRID - 1)])
                 count++
             }
         }

@@ -7,6 +7,8 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
 
 - Front camera preview (CameraX). Each frame goes through `:shared:tracking` to a `FrameSample`,
   then through `:shared:core`'s `gate()`.
+- Full screen brightness while measuring, and a bright white halo around an oval face guide
+  (`ui/FaceGuide.kt`) with hints to centre, move closer or move back.
 - Compose screen: status chip (green "Measuring…" when accepted, red with the reason when rejected,
   grey when no face), and live PD = median of the last 15 accepted frames. PD only changes on
   accepted frames.
@@ -41,10 +43,12 @@ earlier check fails first. The per-frame PD is still logged. `checkCode` only co
 
 ## Debug tools (debug builds only)
 
-- Text: delegate, per-frame ms, processed FPS; asked vs actual analysis resolution; iris A/B/mean px;
-  yaw/pitch/roll and brightness.
-- Bottom bar: analysis resolution (640×480 / 1280×720 / 1920×1080) and landmark index labels
-  (468–477, 168, 234, 454). Changing resolution resets the gate history and PD.
+- Text: delegate, per-frame ms, processed FPS; time per stage (convert, MediaPipe, result, draw);
+  GPU/CPU timing; asked vs actual analysis resolution; iris A/B/mean px; eye contrast and scale
+  iris source; yaw/pitch/roll and brightness. Logcat `OyoonFrame` also gets a `timing` line.
+- Bottom bar: analysis resolution (640×480 / 1280×720 / 1920×1080), landmark index labels
+  (468–477, 168, 234, 454), overlay (Mesh / Irises / No overlay) and delegate (Auto / GPU / CPU;
+  Auto times both again). Changing resolution or delegate resets the gate history and PD.
 - The face mesh with highlighted irises is drawn in all builds.
 
 Some code is adapted from the MediaPipe samples (Apache 2.0). See

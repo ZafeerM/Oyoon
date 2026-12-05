@@ -1,8 +1,10 @@
 package oyoon.core.gate
 
 import oyoon.core.geometry.HeadPose
+import oyoon.core.measure.IrisSource
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
+import oyoon.core.measure.irisWidth
 import oyoon.core.model.FrameSample
 import kotlin.math.abs
 import kotlin.math.max
@@ -25,6 +27,12 @@ data class GateConfig(
     val stabilityFrames: Int = 15,
     /** Minimum mean face luma (0-255). */
     val minBrightness: Double = 60.0,
+    /**
+     * Reject frames whose visible iris edge was not found (NO_IRIS_EDGE). Their scale would come
+     * from MediaPipe's iris width, which reads about 15% too wide, so their PD would be too small.
+     * Only applies to frames that carry iris scans.
+     */
+    val requireIrisEdge: Boolean = true,
 ) {
     init {
         require(stabilityFrames >= 2) { "stabilityFrames must be at least 2, was $stabilityFrames" }
@@ -32,7 +40,7 @@ data class GateConfig(
 }
 
 /** Why a frame was rejected. Checked in this order; the first failure is reported. */
-enum class RejectReason { YAW, PITCH, ROLL, TOO_FAR, IRIS_MISMATCH, UNSTABLE, TOO_DARK }
+enum class RejectReason { YAW, PITCH, ROLL, TOO_FAR, IRIS_MISMATCH, UNSTABLE, TOO_DARK, NO_IRIS_EDGE }
 
 sealed interface GateResult {
     data object Accepted : GateResult
@@ -85,7 +93,11 @@ fun gate(sample: FrameSample, cfg: GateConfig, state: GateState): GateResult {
         abs(irisA - irisB) / max(irisA, irisB) > cfg.maxIrisMismatch -> RejectReason.IRIS_MISMATCH
         (state.variation() ?: Double.POSITIVE_INFINITY) > cfg.maxIrisVariation -> RejectReason.UNSTABLE
         sample.brightness != null && sample.brightness < cfg.minBrightness -> RejectReason.TOO_DARK
+        cfg.requireIrisEdge && hasIrisScans(sample) && irisWidth(sample).source == IrisSource.MEDIAPIPE ->
+            RejectReason.NO_IRIS_EDGE
         else -> null
     }
     return if (reason == null) GateResult.Accepted else GateResult.Rejected(reason)
 }
+
+private fun hasIrisScans(sample: FrameSample) = sample.irisScanA != null || sample.irisScanB != null

@@ -18,7 +18,9 @@
  * into a single Activity; removed navigation, settings sheet, blendshapes
  * list and back camera; uses ResolutionSelector instead of the deprecated
  * target aspect ratio; UI moved to Compose with a validity-gated live PD and
- * debug controls for analysis resolution, landmark labels, FPS and iris width.
+ * debug controls for analysis resolution, landmark labels, FPS and iris width;
+ * full screen brightness while measuring; debug overlay and delegate switches
+ * and per-stage timing.
  * Later moved from :app (MainActivity) to :shared:feature-measure (MeasureActivity).
  */
 package oyoon.feature.measure
@@ -31,6 +33,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -51,14 +54,20 @@ import oyoon.core.gate.GateResult
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.irisDiameterPxA
 import oyoon.core.measure.irisDiameterPxB
+import oyoon.core.measure.eyeContrast
+import oyoon.core.measure.irisWidth
 import oyoon.core.model.FrameSample
 import oyoon.feature.measure.live.LiveMeasurer
 import oyoon.feature.measure.ui.AnalysisResolution
 import oyoon.feature.measure.ui.ChipStatus
 import oyoon.feature.measure.ui.MeasureScreen
 import oyoon.feature.measure.ui.MeasureUiState
+import oyoon.tracking.landmarker.DelegateMode
 import oyoon.tracking.landmarker.FaceLandmarkerHelper
 import oyoon.tracking.landmarker.FrameSampler
+import oyoon.tracking.ui.DrawTimer
+import oyoon.tracking.ui.OverlayMode
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -82,6 +91,9 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     private var uiState by mutableStateOf(MeasureUiState())
     private var showLabels by mutableStateOf(false)
     private var resolutionState by mutableStateOf(AnalysisResolution.VGA)
+    private var overlayMode by mutableStateOf(OverlayMode.FULL)
+    private var delegateMode by mutableStateOf(DelegateMode.AUTO)
+    private val drawTimer = DrawTimer()
 
     // Read on the MediaPipe result thread, written on the main thread.
     @Volatile private var resolution = AnalysisResolution.VGA
@@ -109,7 +121,11 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
             resolution = AnalysisResolution.entries[it.getInt(KEY_RESOLUTION, 0)]
             resolutionState = resolution
             showLabels = it.getBoolean(KEY_LABELS, false)
+            overlayMode = OverlayMode.entries[it.getInt(KEY_OVERLAY, 0)]
+            delegateMode = DelegateMode.entries[it.getInt(KEY_DELEGATE, 0)]
         }
+        // The screen is the light for the face (the halo around the face guide).
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
             MeasureScreen(
@@ -118,13 +134,18 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
                 isDebugBuild = isDebugBuild,
                 showLabels = showLabels,
                 resolution = resolutionState,
+                overlayMode = overlayMode,
+                delegateMode = delegateMode,
+                drawTimer = drawTimer,
                 onResolutionSelected = ::selectResolution,
                 onToggleLabels = { showLabels = !showLabels },
+                onOverlaySelected = { overlayMode = it },
+                onDelegateSelected = ::selectDelegate,
             )
         }
 
         backgroundExecutor = Executors.newSingleThreadExecutor()
-        faceLandmarkerHelper = FaceLandmarkerHelper(applicationContext, this)
+        faceLandmarkerHelper = FaceLandmarkerHelper(applicationContext, this, delegateMode)
 
         if (hasCameraPermission()) {
             startCamera()
@@ -137,15 +158,19 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_RESOLUTION, resolution.ordinal)
         outState.putBoolean(KEY_LABELS, showLabels)
+        outState.putInt(KEY_OVERLAY, overlayMode.ordinal)
+        outState.putInt(KEY_DELEGATE, delegateMode.ordinal)
     }
 
     override fun onResume() {
         super.onResume()
+        setFullBrightness(true)
         backgroundExecutor.execute { faceLandmarkerHelper.setup() }
     }
 
     override fun onPause() {
         super.onPause()
+        setFullBrightness(false)
         backgroundExecutor.execute { faceLandmarkerHelper.close() }
         resetMeasurer = true
         uiState = uiState.copy(face = null, status = ChipStatus.Searching)
@@ -165,6 +190,23 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         resetMeasurer = true
         uiState = uiState.copy(face = null, status = ChipStatus.Searching, pdMm = null)
         cameraProvider?.let { bindCameraUseCases(it) }
+    }
+
+    /** Full screen brightness while measuring, so the halo lights the face; system brightness otherwise. */
+    private fun setFullBrightness(on: Boolean) {
+        window.attributes = window.attributes.apply {
+            screenBrightness =
+                if (on) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+                else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+    }
+
+    /** Debug: restarts the landmarker with [mode] (AUTO times GPU and CPU again). */
+    private fun selectDelegate(mode: DelegateMode) {
+        delegateMode = mode
+        fpsCounter.reset()
+        resetMeasurer = true
+        backgroundExecutor.execute { faceLandmarkerHelper.changeDelegateMode(mode) }
     }
 
     private fun hasCameraPermission() =
@@ -243,10 +285,13 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
             liveMeasurer.reset()
             resetMeasurer = false
         }
+        val resultStart = SystemClock.uptimeMillis()
         val sample = FrameSampler.from(resultBundle)?.takeIf { it.transformMatrix != null }
         val update = sample?.let(liveMeasurer::process)
+        val resultMs = SystemClock.uptimeMillis() - resultStart
         val fps = fpsCounter.tick()
-        val debugLines = if (isDebugBuild) debugLines(resultBundle, sample, fps) else emptyList()
+        val debugLines = if (isDebugBuild) debugLines(resultBundle, sample, fps, resultMs) else emptyList()
+        if (isDebugBuild) logTiming(resultBundle, resultMs, fps)
         val status = when (val gate = update?.gate) {
             null -> ChipStatus.Searching
             GateResult.Accepted -> ChipStatus.Accepted
@@ -267,7 +312,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
 
     override fun onEmpty() {
         val fps = fpsCounter.tick()
-        val debugLines = if (isDebugBuild) debugLines(null, null, fps) else emptyList()
+        val debugLines = if (isDebugBuild) debugLines(null, null, fps, 0L) else emptyList()
         runOnUiThread {
             uiState = uiState.copy(face = null, status = ChipStatus.Searching, debugLines = debugLines)
         }
@@ -278,23 +323,37 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         runOnUiThread { uiState = uiState.copy(message = getString(R.string.landmarker_failed, error)) }
     }
 
-    /** Debug text: timing, resolution, iris width, head pose and brightness. */
+    /** Debug text: timing per stage, delegate, resolution, iris width, head pose and brightness. */
     private fun debugLines(
         bundle: FaceLandmarkerHelper.ResultBundle?,
         sample: FrameSample?,
         fps: Float,
+        resultMs: Long,
     ): List<String> {
         val delegate = faceLandmarkerHelper.delegate?.name ?: "?"
         val lines = mutableListOf(
             getString(R.string.debug_timing, delegate, bundle?.inferenceTimeMs ?: 0L, fps),
+            getString(
+                R.string.debug_stages,
+                bundle?.convertMs ?: 0L, bundle?.mediapipeMs ?: 0L, resultMs, drawTimer.lastMicros / 1000.0,
+            ),
             getString(R.string.debug_resolution, resolution.width, resolution.height, actualResolution),
         )
+        faceLandmarkerHelper.delegateReport.takeIf { it.isNotEmpty() }?.let {
+            lines += getString(R.string.debug_delegate, it)
+        }
         if (sample == null) {
             lines += getString(R.string.debug_no_face)
         } else {
             val a = irisDiameterPxA(sample)
             val b = irisDiameterPxB(sample)
             lines += getString(R.string.debug_iris, a, b, (a + b) / 2.0)
+            val scaleIris = irisWidth(sample)
+            lines += getString(
+                R.string.debug_eye_contrast,
+                eyeContrast(sample)?.let { String.format(Locale.US, "%.0f", it) } ?: "-",
+                scaleIris.px, scaleIris.source.name,
+            )
             sample.transformMatrix?.let(HeadPose::fromMatrix)?.let { pose ->
                 lines += getString(
                     R.string.debug_pose, pose.yawDeg, pose.pitchDeg, pose.rollDeg, sample.brightness ?: Double.NaN
@@ -302,6 +361,20 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
             }
         }
         return lines
+    }
+
+    /** Debug builds: one Logcat line per frame with the time each stage took. */
+    private fun logTiming(bundle: FaceLandmarkerHelper.ResultBundle, resultMs: Long, fps: Float) {
+        Log.d(
+            LiveMeasurer.TAG,
+            String.format(
+                Locale.US,
+                "timing delegate=%s convert=%dms mediapipe=%dms result=%dms draw=%.1fms total=%dms fps=%.1f overlay=%s",
+                faceLandmarkerHelper.delegate?.name ?: "?",
+                bundle.convertMs, bundle.mediapipeMs, resultMs, drawTimer.lastMicros / 1000.0,
+                bundle.inferenceTimeMs, fps, overlayMode,
+            ),
+        )
     }
 
     /** Processed frames per second, averaged over roughly one-second windows. */
@@ -336,5 +409,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         private const val TAG = "MeasureActivity"
         private const val KEY_RESOLUTION = "analysis_resolution"
         private const val KEY_LABELS = "show_labels"
+        private const val KEY_OVERLAY = "overlay_mode"
+        private const val KEY_DELEGATE = "delegate_mode"
     }
 }

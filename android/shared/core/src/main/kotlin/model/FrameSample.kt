@@ -1,6 +1,8 @@
 package oyoon.core.model
 
 import oyoon.core.geometry.Point2
+import oyoon.core.measure.IrisWidth
+import oyoon.core.measure.computeIrisWidth
 
 /**
  * Everything :core needs from one camera frame. Landmarks are in image pixels.
@@ -33,6 +35,12 @@ data class FrameSample(
             "transformation matrix must have 16 values, had ${transformMatrix?.size}"
         }
     }
+
+    /**
+     * The frame's scale iris width, worked out once: the gate, the PD median and the log all
+     * ask for it, and the PD median asks again for every frame in its window. Not in equals.
+     */
+    internal val irisWidthCache: IrisWidth by lazy(LazyThreadSafetyMode.PUBLICATION) { computeIrisWidth(this) }
 
     /** Pixel position of landmark [index]; throws if the frame does not have it. */
     fun px(index: Int): Point2 =

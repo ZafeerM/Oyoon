@@ -2,6 +2,18 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-05: Low light, budget phone speed, halo and face guide
+
+- PR: pending (branch `perf/frame-pipeline-guides`, built on `fix/iris-limbus-scale`)
+- Changed: gate rejects frames with no visible iris edge (`NO_IRIS_EDGE`) so low light no longer
+  pulls PD down; reused upright frame bitmaps instead of one new bitmap per frame; GPU/CPU timed
+  once per phone (AUTO); per-stage timing and overlay/delegate switches in debug builds; full
+  screen brightness, white halo and oval face guide with positioning hints. Decision in
+  `docs/decisions.md`.
+- Checked: `./gradlew checkCode` passed; both `PdPipelineTest` tests passed on the SM-T870 (PD 62.3 mm,
+  same landmarks as before; upright, sideways and repeated frames within 0.25 mm). Not checked live:
+  the wireless adb link dropped while installing the app. Not run on the Redmi 12C.
+
 ## 2026-12-05: Iris scale from the visible iris edge
 
 - PR: pending (branch `fix/iris-limbus-scale`)
