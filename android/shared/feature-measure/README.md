@@ -8,7 +8,9 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
 - Front camera preview (CameraX). Each frame goes through `:shared:tracking` to a `FrameSample`,
   then through `:shared:core`'s `gate()`.
 - Full screen brightness while measuring, and a bright white halo around an oval face guide
-  (`ui/FaceGuide.kt`) with hints to centre, move closer or move back.
+  (`ui/FaceGuide.kt`). The oval is sized from the camera focal length for a face about 21 cm
+  away; hints (centre, move closer, move back) use the measured distance and iris width. The
+  preview shows the whole camera frame (FIT_CENTER).
 - Compose screen: status chip (green "Measuring…" when accepted, red with the reason when rejected,
   grey when no face), and live PD = median of the last 15 accepted frames. PD only changes on
   accepted frames.

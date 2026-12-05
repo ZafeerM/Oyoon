@@ -12,7 +12,7 @@ brightness. File a GitHub issue for every row where the actual chip does not mat
 - Hold the phone in portrait, front camera, at eye height unless the row says otherwise.
 - After changing position, wait about 1 second: the gate needs 15 steady frames before it
   accepts (until then the chip shows "Hold still").
-- Gate limits under test are in `docs/decisions.md` (yaw/pitch ≤ 10°, roll ≤ 5°, iris ≥ 20 px,
+- Gate limits under test are in `docs/decisions.md` (yaw/pitch ≤ 10°, roll ≤ 5°, iris ≥ 24 px,
   mismatch ≤ 10%, variation ≤ 2% over 15 frames, brightness ≥ 60).
 
 ## Chip texts
@@ -52,7 +52,7 @@ Unless the row says otherwise: bright room, no glasses, looking straight at the 
 | 3 | Window behind the person | Stand with a bright window behind your head | red "Find more light" (face is backlit and dark) | | | | |
 | 4 | Without glasses | Bright room, no glasses | green "Measuring…" | | | | |
 | 5 | With glasses | Bright room, wearing glasses | green "Measuring…" (note any reflections, and any red "Keep both eyes visible") | | | | |
-| 6 | 30 cm away | Phone about 30 cm from your face (measure it) | green "Measuring…" if iris ≥ 20 px, otherwise red "Move closer" | | | | |
+| 6 | 30 cm away | Phone about 30 cm from your face (measure it) | green "Measuring…" if iris ≥ 24 px, otherwise red "Move closer" | | | | |
 | 7 | 60 cm away | Phone about 60 cm from your face (measure it) | red "Move closer" expected at most resolutions (see note) | | | | |
 | 8 | Head turned left | Turn your head about 20° to the left | red "Turn to face the camera" | | | | |
 | 9 | Head turned right | Turn your head about 20° to the right | red "Turn to face the camera" | | | | |
@@ -68,7 +68,7 @@ it in `docs/decisions.md`.
 
 The iris is about 11.7 mm wide. Rough estimate for a typical phone front camera in portrait:
 at 30 cm the iris is roughly 12 px wide at 640×480, 19 px at 1280×720 and 28 px at 1920×1080; at
-60 cm it is about half that. So with the 20 px limit, 640×480 may say "Move closer" even at 30 cm.
+60 cm it is about half that. So with the 24 px limit, 640×480 may say "Move closer" even at 30 cm.
 Record the iris px from the debug text in every row: the numbers feed the resolution decision in
 `docs/decisions.md` and the final TOO_FAR limit.
 

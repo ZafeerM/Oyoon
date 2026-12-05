@@ -13,6 +13,9 @@ Role: Group leader. _Fill in your main role._
 - Also: PD is now the far PD. The tester's 66 mm read 62 mm because the eyes turn inward when
   looking at the tablet about 20 cm away; the camera focal length (Camera2) gives the distance and
   `measureFrame` corrects near to far PD. Expected 62.0 to about 65.0 mm on the logged frames.
+- Also: face guide sized from the camera focal length for about 21 cm, hints from measured
+  distance and iris width, whole camera frame shown (FIT_CENTER), TOO_FAR raised to 24 px. The
+  Redmi read about 59 mm at 44 cm (20 px irises) where the SM-T870 read 63 mm at 21 cm (27 px).
 - Checked: `./gradlew checkCode` passed (new `ConvergenceTest`); both `PdPipelineTest` tests passed
   on the SM-T870 (PD 62.3 mm, same landmarks as before; upright, sideways and repeated frames within
   0.25 mm; the test photo has no EXIF focal length, so it stays uncorrected). The app runs on the

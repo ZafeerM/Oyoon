@@ -17,8 +17,11 @@ data class GateConfig(
     val maxYawDeg: Double = 10.0,
     val maxPitchDeg: Double = 10.0,
     val maxRollDeg: Double = 5.0,
-    /** Minimum mean iris diameter in pixels. */
-    val minIrisPx: Double = 20.0,
+    /**
+     * Minimum mean iris diameter in pixels. At 20 px one pixel is 5% of the scale (about 3 mm
+     * of PD); 24 px keeps it near 4%. The face guide moves the user close enough for this.
+     */
+    val minIrisPx: Double = 24.0,
     /** Maximum |A - B| / larger iris diameter. */
     val maxIrisMismatch: Double = 0.10,
     /** Maximum (max - min) / mean of the mean iris diameter over [stabilityFrames]. */

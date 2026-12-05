@@ -15,6 +15,12 @@ data class MeasureUiState(
     val pdMm: Double? = null,
     /** Error or permission message, shown instead of the normal status. */
     val message: String? = null,
+    /** Camera focal length in analysis-image pixels, or null; sizes the face guide oval. */
+    val focalLengthPx: Double? = null,
+    /** Camera-to-iris distance of the latest frame in mm, or null; drives the guide hints. */
+    val distanceMm: Double? = null,
+    /** Mean MediaPipe iris width of the latest frame in pixels, or null. */
+    val irisPx: Double? = null,
     /** Debug-build only text lines (timing, resolution, iris, pose). */
     val debugLines: List<String> = emptyList(),
 )

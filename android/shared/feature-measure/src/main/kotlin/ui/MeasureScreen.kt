@@ -65,7 +65,10 @@ fun MeasureScreen(
     MaterialTheme(colorScheme = darkColorScheme()) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val screen = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
-            val fit = FaceGuideGeometry.fit(screen, state.face, state.imageWidth, state.imageHeight)
+            val oval = FaceGuideGeometry.oval(screen, state.focalLengthPx, state.imageWidth, state.imageHeight)
+            val fit = FaceGuideGeometry.fit(
+                screen, oval, state.face, state.imageWidth, state.imageHeight, state.distanceMm, state.irisPx,
+            )
             val lowLight = (state.status as? ChipStatus.Rejected)?.reason.let {
                 it == RejectReason.TOO_DARK || it == RejectReason.NO_IRIS_EDGE
             }
@@ -81,6 +84,7 @@ fun MeasureScreen(
                 drawTimer = drawTimer,
             )
             FaceGuide(
+                oval = oval,
                 fit = fit,
                 accepted = state.status == ChipStatus.Accepted,
                 lowLight = lowLight,

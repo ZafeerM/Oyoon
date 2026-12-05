@@ -4,6 +4,33 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Face guide sized by camera distance, TOO_FAR at 24 px (DECIDED)
+
+**Question:** Same tester (PD 64 mm), both at 640×480: the SM-T870 read 63 mm, the Redmi 12C about
+59 mm. Why, and how do we make low-end phones accurate without a reference card?
+
+**Cause:** Distance. The oval was 50% of the screen width, which put the face at 21 cm on the
+SM-T870 (27 px irises) but 44 cm on the Redmi (20 px irises), because lenses and preview crops
+differ. At 20 px one pixel is 5% of the scale, about 3 mm of PD.
+
+**Decision:**
+
+- The oval is drawn the size a 130 mm wide face has at 21 cm on this phone, from the camera focal
+  length (45–92% of the screen width; 75% if the focal length is unknown).
+- Hints come from the measured camera distance and iris width: "Move closer" above 26 cm or below
+  24 px, "Move back" below 17 cm, plus "Centre your face".
+- The preview shows the whole camera frame (FIT_CENTER). FILL_CENTER cropped the sides on tall
+  phone screens, so a face at 21 cm did not fit on screen. The halo covers the bars.
+- Gate TOO_FAR: mean iris ≥ 24 px (was 20), so far frames never enter the PD.
+
+**Reason:** Moving closer adds iris pixels without slowing the phone; a higher analysis resolution
+costs low-end phones too much (the Redmi already spends 30–570 ms converting a 960×720 frame).
+Not closer than about 17 cm: fixed-focus front cameras blur and the near-to-far correction grows.
+
+**To check:** the Redmi at 21 cm with the same tester (expected about 38 px irises).
+
+---
+
 ## 2026-12-05 — Report far PD: correct for the eyes turning inward (DECIDED)
 
 **Question:** On the SM-T870 a tester with a measured PD of 66 mm read 61–63 mm (median 62.0 over
@@ -132,7 +159,7 @@ the ±3 mm we have recorded so far. The source of each frame's scale is logged (
 | Yaw | \|yaw\| ≤ 10° | Guide 4.2 |
 | Pitch | \|pitch\| ≤ 10° | Guide 4.2 |
 | Roll | \|roll\| ≤ 5° | Guide 4.2 |
-| Too far | mean iris diameter ≥ 20 px | Guide 4.2 (revisit with the resolution test) |
+| Too far | mean iris diameter ≥ 24 px (was 20, changed 2026-12-05) | Guide 4.2; see "Face guide sized by camera distance" |
 | Iris mismatch | \|A − B\| / larger ≤ 10% | Guide 4.2; divisor chosen by team |
 | Unstable | (max − min) / mean of mean iris diameter over last 15 frames ≤ 2% | Guide 4.2; formula chosen by team |
 | Too dark | mean face luma ≥ 60 (0–255) | Team guess; guide gives no number |

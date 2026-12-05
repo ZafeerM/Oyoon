@@ -121,7 +121,8 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         isDebugBuild = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        previewView = PreviewView(this)
+        // Show the whole camera frame: a face close enough to measure accurately must fit on screen.
+        previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
 
         savedInstanceState?.let {
             resolution = AnalysisResolution.entries[it.getInt(KEY_RESOLUTION, 0)]
@@ -304,11 +305,17 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
             GateResult.Accepted -> ChipStatus.Accepted
             is GateResult.Rejected -> ChipStatus.Rejected(gate.reason)
         }
+        val distanceMm = sample?.let(::cameraDistanceMm)
+        val irisPx = sample?.let { (irisDiameterPxA(it) + irisDiameterPxB(it)) / 2.0 }
+        val focal = focalPx
         runOnUiThread {
             uiState = uiState.copy(
                 face = resultBundle.result,
                 imageWidth = resultBundle.inputImageWidth,
                 imageHeight = resultBundle.inputImageHeight,
+                focalLengthPx = focal,
+                distanceMm = distanceMm,
+                irisPx = irisPx,
                 status = status,
                 // Only accepted frames change the PD; otherwise keep the last value.
                 pdMm = update?.pdMm ?: uiState.pdMm,

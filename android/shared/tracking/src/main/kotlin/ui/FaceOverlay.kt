@@ -37,7 +37,7 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import oyoon.core.model.Landmarks
 import kotlin.math.hypot
-import kotlin.math.max
+import kotlin.math.min
 
 private val MeshColor = Color(0x9900C8D7)
 private val PointColor = Color(0xB0FFFF00)
@@ -76,21 +76,29 @@ class DrawTimer {
 
 /**
  * Maps landmark positions (0-to-1, in the analysed image) to view pixels for a CameraX
- * PreviewView in its default FILL_CENTER scale type: scaled up to cover the view, then centred.
+ * PreviewView in FIT_CENTER scale type: the whole camera frame scaled to fit the view, then
+ * centred. (FILL_CENTER would crop the sides on tall phone screens, so a face close enough
+ * for accurate measuring would not fit on screen.)
  */
 class PreviewMapping(viewWidth: Float, viewHeight: Float, imageWidth: Int, imageHeight: Int) {
-    private val scale = max(viewWidth / imageWidth, viewHeight / imageHeight)
+    private val scale = scale(viewWidth, viewHeight, imageWidth, imageHeight)
     private val offsetX = (viewWidth - imageWidth * scale) / 2f
     private val offsetY = (viewHeight - imageHeight * scale) / 2f
     private val width = imageWidth * scale
     private val height = imageHeight * scale
 
     fun map(x: Float, y: Float) = Offset(x * width + offsetX, y * height + offsetY)
+
+    companion object {
+        /** View pixels per image pixel for FIT_CENTER. */
+        fun scale(viewWidth: Float, viewHeight: Float, imageWidth: Int, imageHeight: Int): Float =
+            min(viewWidth / imageWidth, viewHeight / imageHeight)
+    }
 }
 
 /**
- * Draws the face mesh over a CameraX PreviewView in its default FILL_CENTER
- * scale type. Irises get a circle and larger dots. [mode] picks how much is drawn.
+ * Draws the face mesh over a CameraX PreviewView in FIT_CENTER scale type
+ * (see [PreviewMapping]). Irises get a circle and larger dots. [mode] picks how much is drawn.
  */
 @Composable
 fun FaceOverlay(
