@@ -34,8 +34,12 @@ object FrameSampler {
     private const val SCAN_HALF_WIDTH = 0.6
     private const val SCAN_MARGIN_PX = 3
 
-    /** Sample of the first face, or null if the result has no face or no iris points. */
-    fun from(bundle: FaceLandmarkerHelper.ResultBundle): FrameSample? {
+    /**
+     * Sample of the first face, or null if the result has no face or no iris points.
+     * [focalLengthPx] is the camera's focal length in pixels of this image, if known
+     * (see [oyoon.tracking.camera.focalLengthPx]); it lets :core correct near PD to far PD.
+     */
+    fun from(bundle: FaceLandmarkerHelper.ResultBundle, focalLengthPx: Double? = null): FrameSample? {
         val face = bundle.result.faceLandmarks().firstOrNull() ?: return null
         if (face.size < Landmarks.COUNT) return null
         val matrix = bundle.result.facialTransformationMatrixes()
@@ -48,7 +52,7 @@ object FrameSampler {
             imageWidth = bundle.inputImageWidth,
             imageHeight = bundle.inputImageHeight,
             transformMatrix = matrix,
-        )
+        ).copy(focalLengthPx = focalLengthPx)
         val bitmap = bundle.inputImage
         return sample.copy(
             brightness = faceBrightness(bitmap, sample),
@@ -101,13 +105,16 @@ object FrameSampler {
         val bottom = points.maxOf { it.y }.toInt().coerceIn(0, bitmap.height - 1)
         if (right <= left || bottom <= top) return null
 
+        // One getPixels call per grid row is much cheaper than one getPixel call per point.
+        val rowWidth = right - left + 1
+        val row = IntArray(rowWidth)
         var sum = 0.0
         var count = 0
         for (gy in 0 until BRIGHTNESS_GRID) {
             val y = top + (bottom - top) * gy / (BRIGHTNESS_GRID - 1)
+            bitmap.getPixels(row, 0, rowWidth, left, y, rowWidth, 1)
             for (gx in 0 until BRIGHTNESS_GRID) {
-                val x = left + (right - left) * gx / (BRIGHTNESS_GRID - 1)
-                sum += luma(bitmap.getPixel(x, y))
+                sum += luma(row[(rowWidth - 1) * gx / (BRIGHTNESS_GRID - 1)])
                 count++
             }
         }

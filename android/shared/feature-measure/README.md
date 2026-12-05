@@ -7,9 +7,17 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
 
 - Front camera preview (CameraX). Each frame goes through `:shared:tracking` to a `FrameSample`,
   then through `:shared:core`'s `gate()`.
+- Full screen brightness while measuring, and a bright white halo around an oval face guide
+  (`ui/FaceGuide.kt`). The oval is sized from the camera focal length for a face about 21 cm
+  away; hints (centre, move closer, move back) use the measured distance and iris width. The
+  preview shows the whole camera frame (FIT_CENTER).
 - Compose screen: status chip (green "Measuring…" when accepted, red with the reason when rejected,
-  grey when no face), and live PD = median of the last 15 accepted frames. PD only changes on
-  accepted frames.
+  grey when no face).
+- PD scan (`ui/CapturePanel.kt`): "Start PD scan" button, then a 5 s hold with a countdown ring,
+  then the final PD on a green card. `:shared:core`'s `PdCapture` decides when to lock and which
+  PD (see `docs/decisions.md`). Sounds and a haptic tap come from `sound/Chimes.kt`; they are made
+  in code, so there are no audio files. The live PD (median of the last 15 accepted frames) is
+  only shown in the debug text.
 - Logcat tag `OyoonFrame`: one line per frame with iris sizes (MediaPipe and visible edge), the
   iris width used for the scale and its source, angles, brightness, gate result, PD.
 
@@ -19,7 +27,9 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.measure`.
   It is not declared in this module's manifest. Each app declares it as its launcher (see
   `apps/pd/src/main/AndroidManifest.xml`).
 - `src/main/kotlin/live/LiveMeasurer.kt`: gate state, live PD, Logcat line.
-- `src/main/kotlin/ui/`: `MeasureScreen.kt` (screen), `MeasureUiState.kt`.
+- `src/main/kotlin/ui/`: `MeasureScreen.kt` (screen), `MeasureUiState.kt`, `FaceGuide.kt`,
+  `CapturePanel.kt`.
+- `src/main/kotlin/sound/Chimes.kt`: capture sounds.
 - `src/main/res/values/strings.xml`: chip, PD and debug texts.
 
 Measurement, gating, filtering or fit logic belongs in `:shared:core`, not here.
@@ -41,10 +51,12 @@ earlier check fails first. The per-frame PD is still logged. `checkCode` only co
 
 ## Debug tools (debug builds only)
 
-- Text: delegate, per-frame ms, processed FPS; asked vs actual analysis resolution; iris A/B/mean px;
-  yaw/pitch/roll and brightness.
-- Bottom bar: analysis resolution (640×480 / 1280×720 / 1920×1080) and landmark index labels
-  (468–477, 168, 234, 454). Changing resolution resets the gate history and PD.
+- Text: delegate, per-frame ms, processed FPS; time per stage (convert, MediaPipe, result, draw);
+  GPU/CPU timing; asked vs actual analysis resolution; iris A/B/mean px; eye contrast and scale
+  iris source; yaw/pitch/roll and brightness. Logcat `OyoonFrame` also gets a `timing` line.
+- Bottom bar: analysis resolution (640×480 / 1280×720 / 1920×1080), landmark index labels
+  (468–477, 168, 234, 454), overlay (Mesh / Irises / No overlay) and delegate (Auto / GPU / CPU;
+  Auto times both again). Changing resolution or delegate resets the gate history and PD.
 - The face mesh with highlighted irises is drawn in all builds.
 
 Some code is adapted from the MediaPipe samples (Apache 2.0). See

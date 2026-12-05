@@ -7,6 +7,9 @@ import oyoon.core.gate.GateState
 import oyoon.core.gate.gate
 import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.irisDiameterPxA
+import oyoon.core.measure.cameraDistanceMm
+import oyoon.core.measure.eyeContrast
+import oyoon.core.measure.nearPdMm
 import oyoon.core.measure.irisDiameterPxB
 import oyoon.core.measure.irisWidth
 import oyoon.core.measure.limbusDiameterPxA
@@ -62,12 +65,15 @@ class LiveMeasurer(
             TAG,
             String.format(
                 Locale.US,
-                "FrameSample %dx%d irisA=%.1fpx irisB=%.1fpx limbusA=%s limbusB=%s scaleIris=%.1fpx(%s) " +
+                "FrameSample %dx%d irisA=%.1fpx irisB=%.1fpx limbusA=%s limbusB=%s scaleIris=%.1fpx(%s) eyeContrast=%s distance=%s nearPd=%.1fmm " +
                     "yaw=%.1f pitch=%.1f roll=%.1f brightness=%.0f gate=%s livePd=%s",
                 sample.imageWidth, sample.imageHeight,
                 irisDiameterPxA(sample), irisDiameterPxB(sample),
                 pxText(limbusDiameterPxA(sample)), pxText(limbusDiameterPxB(sample)),
                 scaleIris.px, scaleIris.source,
+                eyeContrast(sample)?.let { String.format(Locale.US, "%.0f", it) } ?: "-",
+                cameraDistanceMm(sample)?.let { String.format(Locale.US, "%.0fmm", it) } ?: "-",
+                nearPdMm(sample),
                 pose?.yawDeg ?: Double.NaN, pose?.pitchDeg ?: Double.NaN, pose?.rollDeg ?: Double.NaN,
                 sample.brightness ?: Double.NaN,
                 gateText,

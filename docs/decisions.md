@@ -4,6 +4,120 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-05 — Final PD from a 5-second steady hold (DECIDED)
+
+**Question:** The live PD changes on every frame. Which number do we give the user as their PD?
+
+**Decision:** The user presses "Start PD scan". Then `PdCapture` (`:shared:core`, `capture/`)
+runs:
+
+- Aligning: wait for the first frame that passes every gate. Fail after 60 s with none.
+- Holding: a 5 s countdown. Each accepted frame adds its far PD. A gap of more than 1.2 s with
+  no accepted frame (the user moved) restarts the hold. Fail after 15 s of holding without a lock.
+- Lock, from the PDs of the last 5 s: at least 8 frames; drop outliers further than
+  max(3 × 1.4826 × MAD, 0.5 mm) from the median; the interquartile range of the rest must be
+  ≤ 1.5 mm. The final PD is their median, rounded to 0.5 mm.
+
+The screen shows the countdown ring, then the PD on a green card. Sounds are made in code
+(`feature-measure/sound/Chimes.kt`, no audio files): two notes on Start, "bop bop bop" when the
+hold starts, a soft tick each second, a three-note bell chime with a haptic tap on lock, and a
+soft falling pair for "hold still" (at most every 4 s) and for failure.
+
+**Reason:** The median of a steady window ignores single bad frames, and the spread limit stops a
+moving face from locking. 0.5 mm steps match how PD is written on a prescription and do not
+promise more than the ±3 mm we measure today.
+
+---
+
+## 2026-12-05 — Face guide sized by camera distance, TOO_FAR at 24 px (DECIDED)
+
+**Question:** Same tester (PD 64 mm), both at 640×480: the SM-T870 read 63 mm, the Redmi 12C about
+59 mm. Why, and how do we make low-end phones accurate without a reference card?
+
+**Cause:** Distance. The oval was 50% of the screen width, which put the face at 21 cm on the
+SM-T870 (27 px irises) but 44 cm on the Redmi (20 px irises), because lenses and preview crops
+differ. At 20 px one pixel is 5% of the scale, about 3 mm of PD.
+
+**Decision:**
+
+- The oval is drawn the size a 130 mm wide face has at 21 cm on this phone, from the camera focal
+  length (45–92% of the screen width; 75% if the focal length is unknown).
+- Hints come from the measured camera distance and iris width: "Move closer" above 26 cm or below
+  24 px, "Move back" below 17 cm, plus "Centre your face".
+- The preview shows the whole camera frame (FIT_CENTER). FILL_CENTER cropped the sides on tall
+  phone screens, so a face at 21 cm did not fit on screen. The halo covers the bars.
+- Gate TOO_FAR: mean iris ≥ 24 px (was 20), so far frames never enter the PD.
+
+**Reason:** Moving closer adds iris pixels without slowing the phone; a higher analysis resolution
+costs low-end phones too much (the Redmi already spends 30–570 ms converting a 960×720 frame).
+Not closer than about 17 cm: fixed-focus front cameras blur and the near-to-far correction grows.
+
+**To check:** the Redmi at 21 cm with the same tester (expected about 38 px irises).
+
+---
+
+## 2026-12-05 — Report far PD: correct for the eyes turning inward (DECIDED)
+
+**Question:** On the SM-T870 a tester with a measured PD of 66 mm read 61–63 mm (median 62.0 over
+about 2,700 accepted frames at 1280×720). Why?
+
+**Cause:** Not noise and not the iris edge: the visible iris width was steady (0.90–0.91 of
+MediaPipe's, left and right eyes within 1%). The tester looks at the tablet about 20 cm away, so
+both eyes turn inward and the pupils move towards the nose. A pupillometer measures the far PD
+(eyes looking straight ahead). The app measured the near PD.
+
+**Geometry:** each eye turns about a centre about 10.5 mm behind the pupil. Looking at the camera,
+the pupil moves along the line from that centre to the camera, so in the image it sits where the
+centre of rotation appears. The centres are the far PD apart but 10.5 mm deeper than the iris that
+sets the scale, so far PD = measured PD × (D + 10.5) / D, with D the camera-to-iris distance.
+
+**Decision:**
+
+- `FrameSample.focalLengthPx`: the camera's focal length in analysis-image pixels, from Camera2
+  (focal length mm, sensor size, active array, stream crop). D = focal px × 11.7 mm / iris px.
+- `measureFrame` returns the far PD when D is known and between 8 cm and 1 m; otherwise the PD as
+  seen (as before). `nearPdMm` keeps the uncorrected value; both and D are logged.
+
+**Expected effect:** SM-T870 front camera: 2.61 mm lens, 3.59 mm wide sensor, 3264 px, so 930 px at
+1280×720. The tester's visible iris was about 50 px, so D ≈ 22 cm and the factor is 1.048:
+62.0 mm becomes about 65.0 mm (tester 66). The remaining ~1 mm is within the spread of real iris
+sizes around 11.7 mm (one standard deviation is about 0.5 mm, about 4%), which only a per-person
+reference (e.g. a card) could remove.
+
+---
+
+## 2026-12-05 — Low light, speed on budget phones, face guide (DECIDED)
+
+**Questions:** Why does PD sometimes read low in poor light? Why do budget phones drop to
+2–3 FPS? How do we get users to the right position and light?
+
+**Decisions:**
+
+- **NO_IRIS_EDGE gate reason.** In the SM-T870 log, frames with face brightness under 100 missed the
+  visible iris edge 42–54% of the time (8% at normal light) and fell back to MediaPipe's iris
+  width, which reads PD about 15% low. Those frames are now rejected (`NO_IRIS_EDGE`, checked
+  last, only for frames that carry iris scans), so they never enter the PD median. Chip: "More
+  light on your eyes". `GateConfig.requireIrisEdge` turns it off. Eye contrast (white of the eye
+  minus iris luma) is logged to explain misses.
+- **No new bitmap per frame.** Frames are drawn upright and mirrored into a pool of up to 3 reused
+  bitmaps (freed when MediaPipe answers). Rotating inside MediaPipe (`setRotationDegrees`) was
+  not used: it would change the coordinate frame of the landmarks and the head-pose matrix the
+  gate reads. Landmarks are identical to before (checked with `PdPipelineTest`).
+- **GPU or CPU per phone.** In `AUTO` mode the first run times 15 frames on each (after 5 warm-up
+  frames) and saves the faster for the phone. Debug builds can force GPU or CPU.
+- **Stage timing** in debug builds: convert, MediaPipe, result handling, overlay draw.
+- **Overlay switch** in debug builds: full mesh / irises only / off.
+- **Halo and face guide.** Screen brightness goes to full while measuring, and everything outside an
+  oval face cut-out is a bright white halo that lights the face. The oval (50% of screen width)
+  places the face at roughly 30–40 cm, which limits the PD drop from the eyes turning inward
+  close up. Hints: centre, move closer, move back. The gate still decides what is measured.
+
+**To tune with phone tests:** oval size (`FaceGuideGeometry.OVAL_WIDTH_FRACTION`) against the
+TOO_FAR limit at 640×480, and whether the halo's reflection in the eye ever disturbs the edge finder
+(it should sit inside the pupil area).
+
+---
+
 ## 2026-12-05 — Iris scale from the visible iris edge (DECIDED)
 
 **Question:** The app measured PD 10–12 mm too low for three people (55.1 mm against a machine
@@ -70,7 +184,7 @@ the ±3 mm we have recorded so far. The source of each frame's scale is logged (
 | Yaw | \|yaw\| ≤ 10° | Guide 4.2 |
 | Pitch | \|pitch\| ≤ 10° | Guide 4.2 |
 | Roll | \|roll\| ≤ 5° | Guide 4.2 |
-| Too far | mean iris diameter ≥ 20 px | Guide 4.2 (revisit with the resolution test) |
+| Too far | mean iris diameter ≥ 24 px (was 20, changed 2026-12-05) | Guide 4.2; see "Face guide sized by camera distance" |
 | Iris mismatch | \|A − B\| / larger ≤ 10% | Guide 4.2; divisor chosen by team |
 | Unstable | (max − min) / mean of mean iris diameter over last 15 frames ≤ 2% | Guide 4.2; formula chosen by team |
 | Too dark | mean face luma ≥ 60 (0–255) | Team guess; guide gives no number |

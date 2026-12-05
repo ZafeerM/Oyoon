@@ -2,6 +2,31 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-05: Low light, budget phone speed, halo and face guide
+
+- PR: pending (branch `perf/frame-pipeline-guides`, built on `fix/iris-limbus-scale`)
+- Changed: gate rejects frames with no visible iris edge (`NO_IRIS_EDGE`) so low light no longer
+  pulls PD down; reused upright frame bitmaps instead of one new bitmap per frame; GPU/CPU timed
+  once per phone (AUTO); per-stage timing and overlay/delegate switches in debug builds; full
+  screen brightness, white halo and oval face guide with positioning hints. Decision in
+  `docs/decisions.md`.
+- Also: PD is now the far PD. The tester's 66 mm read 62 mm because the eyes turn inward when
+  looking at the tablet about 20 cm away; the camera focal length (Camera2) gives the distance and
+  `measureFrame` corrects near to far PD. Expected 62.0 to about 65.0 mm on the logged frames.
+- Also: face guide sized from the camera focal length for about 21 cm, hints from measured
+  distance and iris width, whole camera frame shown (FIT_CENTER), TOO_FAR raised to 24 px. The
+  Redmi read about 59 mm at 44 cm (20 px irises) where the SM-T870 read 63 mm at 21 cm (27 px).
+- Also: "Start PD scan" button, 5 s hold with a countdown ring, final PD locked on a green card,
+  and soft sounds made in code (`Chimes`). `PdCapture` in `:shared:core` picks the final PD: the
+  median of the last 5 s of accepted frames, outliers dropped, spread ≤ 1.5 mm, rounded to 0.5 mm.
+  New `PdCaptureTest` (12 tests). Installed on the SM-T870; not yet tried with a face there, not
+  installed on the Redmi (`INSTALL_FAILED_USER_RESTRICTED`).
+- Checked: `./gradlew checkCode` passed (new `ConvergenceTest`); both `PdPipelineTest` tests passed
+  on the SM-T870 (PD 62.3 mm, same landmarks as before; upright, sideways and repeated frames within
+  0.25 mm; the test photo has no EXIF focal length, so it stays uncorrected). The app runs on the
+  SM-T870 and logs a camera distance of about 40 cm. Not yet re-measured against the tester's 66 mm.
+  Not run on the Redmi 12C.
+
 ## 2026-12-05: Iris scale from the visible iris edge
 
 - PR: pending (branch `fix/iris-limbus-scale`)

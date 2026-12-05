@@ -103,6 +103,13 @@ class LimbusTest {
         assertEquals(IrisWidth(SyntheticSnapshot.IRIS_PX, IrisSource.MEDIAPIPE), irisWidth(frame))
     }
 
+    @Test
+    fun `eye contrast is white minus iris`() {
+        val scan = SyntheticIris.scan(300.0, 20.0, blurPx = 1.0)
+        val contrast = assertNotNull(eyeContrast(scan, 300.0, mediaPipeWidth(40.0)))
+        assertEquals(SyntheticIris.SCLERA - SyntheticIris.IRIS, contrast, absoluteTolerance = 1.0)
+    }
+
     /** Adds iris scans to the worked-example frame (centres at x 490 and 790). Null radius: flat row. */
     private fun withScans(frame: oyoon.core.model.FrameSample, radiusA: Double?, radiusB: Double?) =
         frame.copy(

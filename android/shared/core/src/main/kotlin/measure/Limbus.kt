@@ -101,3 +101,26 @@ private fun smooth(values: List<Double>): DoubleArray =
         if (i == 0 || i == values.size - 1) values[i]
         else (values[i - 1] + 2.0 * values[i] + values[i + 1]) / 4.0
     }
+
+/**
+ * Brightness difference (luma) between the white of the eye and the iris in [scan], or null if
+ * the scan is too short. Logged to explain frames where no edge is found (low light, glare).
+ * Uses the rows' middle: iris at 0.45-0.75 and white at 1.0-1.15 MediaPipe radii from the centre.
+ */
+fun eyeContrast(scan: IrisScan, centreX: Double, mediaPipeDiameterPx: Double): Double? {
+    if (mediaPipeDiameterPx <= 0.0) return null
+    val r = mediaPipeDiameterPx / 2.0
+    val values = scan.rows.mapNotNull { row ->
+        fun band(from: Double, to: Double): Double? {
+            val samples = row.luma.filterIndexed { i, _ ->
+                val d = abs(scan.startX + i - centreX) / r
+                d in from..to
+            }
+            return if (samples.isEmpty()) null else samples.average()
+        }
+        val iris = band(0.45, 0.75) ?: return@mapNotNull null
+        val white = band(1.0, 1.15) ?: return@mapNotNull null
+        white - iris
+    }
+    return if (values.isEmpty()) null else median(values)
+}
