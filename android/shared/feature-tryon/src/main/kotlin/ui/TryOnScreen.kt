@@ -35,6 +35,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -89,7 +90,7 @@ fun TryOnScreen(
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        GlassesOverlay(state.sprite, state.placement, state.imageWidth, state.imageHeight, Modifier.fillMaxSize())
+        GlassesOverlay(state.sprite, state.glasses, state.imageWidth, state.imageHeight, Modifier.fillMaxSize())
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             TopBar(state, onChangePd, onToggleSort)
@@ -137,7 +138,7 @@ private fun StatusLine(state: TryOnUiState, onRetry: () -> Unit) {
             c.fromCache -> stringResource(R.string.tryon_offline)
             state.message != null -> state.message
             !state.faceVisible -> stringResource(R.string.tryon_no_face)
-            state.selected != null && state.selected?.frame?.sprite == null -> stringResource(R.string.tryon_no_sprite)
+            state.selected?.frame?.let { it.sprite == null && !it.has3dModel } == true -> stringResource(R.string.tryon_no_sprite)
             else -> null
         }
     } ?: return
@@ -221,6 +222,25 @@ private fun FramePicker(state: TryOnUiState, loadThumbnail: (String) -> Bitmap?,
     }
 }
 
+private val GoldLight = Color(0xFFFFE08A)
+private val Gold = Color(0xFFE5B323)
+private val GoldDark = Color(0xFFB07D12)
+
+/** Gold "3D" tag for frames drawn from a 3D model (they turn with the head and show their arms). */
+@Composable
+private fun ThreeDBadge(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(GoldLight, Gold, GoldDark)))
+            .border(BorderStroke(1.dp, Color(0x99FFF4CC)), shape)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    ) {
+        Text(stringResource(R.string.tryon_3d_badge), color = Color(0xFF3A2A00), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
 @Composable
 private fun FrameCard(item: FrameItem, selected: Boolean, loadThumbnail: (String) -> Bitmap?, onClick: () -> Unit) {
     val url = item.frame.sprite?.url
@@ -242,6 +262,7 @@ private fun FrameCard(item: FrameItem, selected: Boolean, loadThumbnail: (String
             thumbnail?.let {
                 Image(it.asImageBitmap(), contentDescription = item.frame.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
             }
+            if (item.frame.has3dModel) ThreeDBadge(Modifier.align(Alignment.TopEnd).padding(3.dp))
         }
         Text(item.frame.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.clip(RoundedCornerShape(50)).background(ratingColour(item.fit.overall)).padding(horizontal = 8.dp, vertical = 2.dp)) {

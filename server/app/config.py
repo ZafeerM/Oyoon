@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     sprite_min_width_px: int = 1000
     sprite_max_width_px: int = 2000
     sprite_max_bytes: int = 1_000_000
+    # 3D model (.glb) upload limit (contracts/fixtures/README.md).
+    model_max_bytes: int = 2_000_000
 
     @property
     def r2_enabled(self) -> bool:

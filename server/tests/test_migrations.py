@@ -8,7 +8,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
-ALL_TABLES = {"frames", "frame_sprites", "tolerance_bands", "vendor_submissions", "jobs"}
+ALL_TABLES = {"frames", "frame_sprites", "frame_models", "tolerance_bands", "vendor_submissions", "jobs"}
 
 
 @pytest.fixture

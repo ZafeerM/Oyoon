@@ -2,9 +2,28 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-06: Try-on glasses follow the head in 3D; 3D frame models
+
+- PR: Development → main (branch `tryon` merged into `Development`)
+- Changed:
+  - Core: `HeadTracker` (3D rotation from MediaPipe's head matrix, size kept steady while turned,
+    fade from 30° to 45°), `placeSprite` now projects a plate in 3D, `GlbReader` and
+    `ModelRenderer` (read and draw `.glb` models with no library, arms shown per side),
+    `Vec3` / `Mat3`. `PlacementSmoother` removed.
+  - Server: `frame_models` table and migration `0003`, `model_url` in `GET /frames` (same one
+    query), `POST /admin/frames/{id}/model` with `.glb` checks.
+  - Try-on app: draws the 3D model or the warped picture, `ModelCache`, gold "3D" tag on frames
+    with a model, face width only measured while facing, debug pose log.
+  - First model: K032 from four ruler photos, uploaded to R2 for `f-sample-1`.
+  - Docs: `openapi.yaml`, model rules in `contracts/fixtures/README.md`, READMEs, decision in
+    `docs/decisions.md`.
+- Checked: core tests passed; `./gradlew checkCode` passed; `pytest` 41 passed (was 30); model
+  served from R2. Not checked: on a phone (tablet not connected), Postgres (migration run on
+  SQLite only).
+
 ## 2026-12-05: Try-on app (App 2) with sprites, catalogue and fit rating
 
-- PR: pending (branch `tryon`, merges into `Development`)
+- PR: Development → main (branch `tryon` merged into `Development`)
 - Changed:
   - Server: `frame_sprites` table and migration `0002` (pictures out of `frames`), one-join frame
     list with paging, sprite upload endpoint with picture and anchor checks, R2 or local storage,

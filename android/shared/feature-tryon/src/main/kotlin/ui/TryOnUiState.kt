@@ -3,7 +3,8 @@ package oyoon.feature.tryon.ui
 import android.graphics.Bitmap
 import oyoon.core.fit.FrameFit
 import oyoon.core.model.CatalogueFrame
-import oyoon.core.tryon.Placement
+import oyoon.core.tryon.DrawnTriangles
+import oyoon.core.tryon.SpriteQuad
 
 /** Which screen is showing. */
 enum class Step { PD_ENTRY, TRY_ON }
@@ -19,6 +20,14 @@ sealed interface CatalogueStatus {
 /** One frame in the picker, with its fit for this user. */
 data class FrameItem(val frame: CatalogueFrame, val fit: FrameFit)
 
+/** What to draw on the face this frame, in camera image pixels. */
+sealed interface GlassesDraw {
+    /** The flat sprite, warped onto these corners. */
+    class Flat(val quad: SpriteQuad) : GlassesDraw
+    /** The 3D model's triangles, far to near. */
+    class Solid(val triangles: DrawnTriangles) : GlassesDraw
+}
+
 data class TryOnUiState(
     val step: Step = Step.PD_ENTRY,
     val pdMm: Double? = null,
@@ -29,9 +38,10 @@ data class TryOnUiState(
     val selectedId: String? = null,
     /** Selected frame's picture; null while loading or if it has none. */
     val sprite: Bitmap? = null,
+    /** True while the selected frame's picture or model is loading. */
     val spriteLoading: Boolean = false,
-    /** Where to draw [sprite], in camera image pixels (smoothed); null with no face. */
-    val placement: Placement? = null,
+    /** What to draw on the face; null with no face, or with the head turned too far. */
+    val glasses: GlassesDraw? = null,
     val imageWidth: Int = 1,
     val imageHeight: Int = 1,
     val faceVisible: Boolean = false,

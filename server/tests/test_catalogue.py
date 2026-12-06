@@ -25,6 +25,7 @@ def test_frame_has_guide_fields(client: TestClient) -> None:
     assert set(frame) == {
         "id", "name", "lens_width_mm", "lens_height_mm", "bridge_mm", "temple_length_mm",
         "total_width_mm", "shape", "material", "colour", "price_rs", "sprite_url", "anchors",
+        "model_url",
     }
     assert frame["name"] == CATALOGUE[0]["name"]
 

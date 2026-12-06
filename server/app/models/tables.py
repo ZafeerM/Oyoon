@@ -95,6 +95,36 @@ class FrameSprite(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class FrameModel(Base):
+    """One version of a frame's 3D model (.glb). The file itself is in object storage (R2).
+
+    Versioned like FrameSprite: at most one current model per frame. A frame without a model is
+    drawn from its sprite.
+    """
+
+    __tablename__ = "frame_models"
+    __table_args__ = (
+        UniqueConstraint("frame_id", "version", name="uq_frame_models_version"),
+        # At most one current model per frame.
+        Index(
+            "uq_frame_models_current",
+            "frame_id",
+            unique=True,
+            postgresql_where=text("is_current"),
+            sqlite_where=text("is_current"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    frame_id: Mapped[str] = mapped_column(ForeignKey("frames.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    # Object key in the bucket, e.g. "frames/f-0007/model-v1.glb".
+    storage_key: Mapped[str] = mapped_column(String(300))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    is_current: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ToleranceBand(Base):
     """Fit tolerance for one check, with its source."""
 

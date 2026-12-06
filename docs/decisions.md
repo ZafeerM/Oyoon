@@ -4,6 +4,48 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-06 — Try-on: glasses follow the head in 3D; optional 3D models (DECIDED)
+
+**Question:** When the head turns, the glasses stayed where they were (placement stopped past
+25° yaw), and a flat picture has no arms. How do we make them stay on the face and look natural?
+
+**Decision:**
+
+- **Head tracking in 3D** (`:shared:core`, `tryon/HeadTracker.kt`). Rotation comes from MediaPipe's
+  head matrix, position from the pupil midpoint, both smoothed (One-Euro, rotation then
+  re-orthonormalized). The glasses sit 12 mm in front of the eyes and 2 mm below the pupils, and
+  are projected with perspective when the camera distance is known.
+- **Size stays stable while turning.** The iris scale is only trusted while facing the camera
+  (turn ≤ 15°). Turned further, the kept scale is adjusted by MediaPipe's head depth, so the
+  glasses do not shrink when the iris looks narrower. Face width (for the rating) is also only
+  measured while facing.
+- **Fade:** fully shown up to 30° (yaw or nod, whichever is larger), fading to nothing at 45°,
+  hidden past that.
+- **Flat pictures** are drawn as a plate in 3D: its four corners are projected and the picture is
+  warped onto them, so it narrows and tilts with the head.
+- **3D models (optional per frame):** `.glb` files in R2, new table `frame_models` (migration
+  `0003`, versioned like sprites), `model_url` in `GET /frames`, upload
+  `POST /admin/frames/{id}/model` (glTF 2.0 binary with a mesh, at most 2 MB). The app reads the
+  file itself (`GlbReader`, no 3D library) and draws it in software (`ModelRenderer`): faces
+  turned away are skipped, triangles are lit and sorted far to near, and each arm fades in only
+  on the side of the head turning toward the camera. Drawn with `Canvas.drawVertices` on
+  Android 10+, one path per triangle below that. A model that fails to load or is refused falls
+  back to the sprite. Frames with a model get a gold "3D" tag in the picker.
+- **First model:** K032 (54□21-139), built from four photos with a ruler (front, two sides, top):
+  front from the front photo, arms from the side photo, scaled to the printed sizes; full width
+  141 mm is estimated from the photo.
+
+**Reason:** MediaPipe already gives the head rotation every frame, so the glasses can follow it
+with no new library. A software renderer keeps the app small and works on minSdk 24; models stay
+small (about 1,000 triangles for K032).
+
+**To check on phones:** the turn direction and sign of the head axes (debug builds log
+`pose yaw=… xAxisZ=…` once a second); the 12 mm and 2 mm offsets; speed of the software
+renderer on the Redmi 12C; whether the fade limits feel right. Migration `0003` only checked on
+SQLite.
+
+---
+
 ## 2026-12-05 — Try-on app: sprites in R2, frame_sprites table, real-size placement (DECIDED)
 
 **Question:** How does App 2 (try-on) store glasses pictures and show them on the face?

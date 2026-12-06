@@ -4,8 +4,8 @@ Pure Kotlin, **no Android dependencies** (owned by the Core devs). Only Kotlin +
 
 Used by every app (through `:shared:tracking` and the `:shared:feature-*` modules) on the phone and by `:harness` on a laptop. Sources are in `src/main/kotlin/` (root package `oyoon.core`, so `model/` is `oyoon.core.model`):
 
-- `model/`: data types, including the catalogue (`Catalogue.kt`: `CatalogueFrame`, `Sprite`,
-  `SpriteAnchors`, `ToleranceBand`)
+- `model/`: data types, including the catalogue (`Catalogue.kt`: `CatalogueFrame` with its
+  optional `modelUrl`, `Sprite`, `SpriteAnchors`, `ToleranceBand`)
 - `geometry/`: points and distance helpers
 - `capture/`: `PdCapture`, the Start → hold → final PD state machine (5 s steady hold, median
   rounded to 0.5 mm)
@@ -17,8 +17,13 @@ Used by every app (through `:shared:tracking` and the `:shared:feature-*` module
 - `fit/`: fit scoring and ranking (`Fit.kt`): PD check (lens + bridge minus user PD) and width
   check (frame width minus face width), rated Good / OK / Poor with the tolerance bands;
   placeholder bands are not rated
-- `tryon/`: where to draw a glasses sprite on the face (`placeSprite`: real size from the iris
-  scale, lens centres on the pupils, head tilt) and `PlacementSmoother`
+- `geometry/Vec3.kt`: 3D vectors and 3×3 rotations (`Mat3.fromMediaPipe` reads the head matrix)
+- `tryon/`: drawing glasses on a turning head.
+  - `HeadTracker` → `HeadFrame`: where the head is each frame (rotation from MediaPipe, position
+    from the pupils, real-size scale kept steady while turned, fade from 30° to 45°), smoothed.
+  - `placeSprite`: the flat picture as a plate in front of the eyes, as four projected corners.
+  - `GlbReader` → `GlassesModel`: reads a `.glb` 3D model (no library). `ModelRenderer` turns,
+    lights and sorts its triangles for the screen, with arms only on the side facing the camera.
 
 ## Build
 
