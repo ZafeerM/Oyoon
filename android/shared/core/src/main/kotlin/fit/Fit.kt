@@ -21,8 +21,15 @@ enum class Miss { TOO_SMALL, TOO_LARGE }
 /**
  * Result of one check. [rating] is null when it cannot be rated: no band, a placeholder band, or
  * (for width) no face width yet. [valueMm] is null only when there was nothing to measure.
+ * [band] is the band it was rated with (null when not rated), so the app can show the ranges.
  */
-data class CheckResult(val check: FitCheck, val valueMm: Double?, val rating: Rating?, val miss: Miss?)
+data class CheckResult(
+    val check: FitCheck,
+    val valueMm: Double?,
+    val rating: Rating?,
+    val miss: Miss?,
+    val band: ToleranceBand? = null,
+)
 
 /** Fit of one frame: each check, and the worst rated one as [overall] (null if none rated). */
 data class FrameFit(val frameId: String, val pd: CheckResult, val width: CheckResult, val overall: Rating?)
@@ -43,7 +50,7 @@ private fun check(check: FitCheck, valueMm: Double?, bands: Map<String, Toleranc
         valueMm < band.goodMinMm -> Miss.TOO_SMALL
         else -> Miss.TOO_LARGE
     }
-    return CheckResult(check, valueMm, rating, miss)
+    return CheckResult(check, valueMm, rating, miss, band)
 }
 
 /**

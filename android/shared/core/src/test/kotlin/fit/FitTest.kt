@@ -28,7 +28,21 @@ class FitTest {
     @Test
     fun `pd inside good range is good`() {
         val fit = fitFrame(frame(), userPdMm = 66.0, faceWidthMm = null, bands = bands)
-        assertEquals(CheckResult(FitCheck.PD, 4.0, Rating.GOOD, null), fit.pd)
+        assertEquals(CheckResult(FitCheck.PD, 4.0, Rating.GOOD, null, bands[0]), fit.pd)
+    }
+
+    @Test
+    fun `the shipped bands rate a typical frame`() {
+        // contracts/tolerance-bands.json values: a 52-18 frame (PD 70) on a 64 mm PD is +6 mm, still good.
+        val shipped = listOf(
+            ToleranceBand("pd", 0.0, 6.0, -2.0, 10.0, "Team starting values"),
+            ToleranceBand("width", -6.0, 4.0, -12.0, 8.0, "Team starting values"),
+        )
+        val fit = fitFrame(frame(total = 135.0), userPdMm = 64.0, faceWidthMm = 140.0, bands = shipped)
+        assertEquals(Rating.GOOD, fit.pd.rating)
+        assertEquals(Rating.GOOD, fit.width.rating) // 5 mm narrower than the face
+        assertEquals(Rating.GOOD, fit.overall)
+        assertEquals(shipped[0], fit.pd.band)
     }
 
     @Test

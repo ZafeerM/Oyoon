@@ -3,6 +3,7 @@ package oyoon.feature.tryon
 import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -99,7 +100,7 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
         /** The flat picture, with its decoded size. */
         class Flat(val frame: CatalogueFrame, val spriteWidth: Int, val spriteHeight: Int) : DrawTarget
         /** The 3D model. The renderer is only used on the tracking thread. */
-        class Solid(val renderer: ModelRenderer) : DrawTarget
+        class Solid(val renderer: ModelRenderer, val texture: Bitmap?) : DrawTarget
     }
 
     private val requestCameraPermission =
@@ -211,13 +212,14 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
         if (frame.sprite == null && !frame.has3dModel) return
         ioExecutor.execute {
             // The model if there is one and it loads; the picture as well, as the fallback.
-            val renderer = frame.modelUrl?.let { models.load(it) }?.let { ModelRenderer(it) }
+            val loaded = frame.modelUrl?.let { models.load(it) }
+            val renderer = loaded?.let { ModelRenderer(it.model) }
             val bitmap = frame.sprite?.let { sprites.load(it.url) }
             runOnUiThread {
                 if (uiState.selectedId != frameId) return@runOnUiThread
                 uiState = uiState.copy(sprite = bitmap, spriteLoading = false)
                 drawTarget = when {
-                    renderer != null -> DrawTarget.Solid(renderer)
+                    renderer != null -> DrawTarget.Solid(renderer, loaded?.texture)
                     bitmap != null -> DrawTarget.Flat(frame, bitmap.width, bitmap.height)
                     else -> null
                 }
@@ -317,7 +319,7 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
     /** The picked frame drawn on [head]. Tracking thread. */
     private fun draw(target: DrawTarget, head: HeadFrame): GlassesDraw? = runCatching {
         when (target) {
-            is DrawTarget.Solid -> GlassesDraw.Solid(target.renderer.render(head))
+            is DrawTarget.Solid -> GlassesDraw.Solid(target.renderer.render(head), target.texture)
             is DrawTarget.Flat -> GlassesDraw.Flat(
                 placeSprite(head, target.frame.sprite!!.anchors, target.frame.totalWidthMm, target.spriteWidth, target.spriteHeight)
             )
