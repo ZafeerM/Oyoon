@@ -36,6 +36,17 @@ class FrameOut(BaseModel):
     # The current front sprite, or null if the frame has none yet.
     sprite_url: str | None
     anchors: dict[str, Any] | None
+    # The current 3D model (.glb), or null: the app then draws the sprite.
+    model_url: str | None = None
+
+
+class ModelOut(BaseModel):
+    frame_id: str
+    version: int
+    storage_key: str
+    size_bytes: int
+    is_current: bool
+    model_url: str
 
 
 class SpriteOut(BaseModel):

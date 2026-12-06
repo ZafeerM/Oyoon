@@ -1,11 +1,13 @@
 package oyoon.core.tryon
 
 import oyoon.core.fixtures.SyntheticSnapshot
+import oyoon.core.geometry.Mat3
 import oyoon.core.geometry.Point2
-import oyoon.core.model.FrameSample
-import oyoon.core.model.Landmarks
 import oyoon.core.model.SpriteAnchors
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,72 +23,66 @@ class SpritePlacementTest {
         hingeRight = Point2(1.0, 0.27),
     )
 
-    /** Only the iris centres matter for placement; the scale is passed in. */
-    private fun eyes(a: Point2, b: Point2) = FrameSample(
-        imageWidth = 1280,
-        imageHeight = 720,
-        landmarksPx = mapOf(Landmarks.IRIS_A_CENTRE to a, Landmarks.IRIS_B_CENTRE to b),
+    // Guide example: 50 px irises, so 11.7 / 50 = 0.234 mm per pixel.
+    private val pxPerMm = 1 / 0.234
+
+    private fun head(yawDeg: Double = 0.0, rollDeg: Double = 0.0, opacity: Double = 1.0) = HeadFrame(
+        originPx = Point2(640.0, 300.0),
+        rotation = Mat3.fromMediaPipe(SyntheticSnapshot.rotationMatrix(yawDeg, 0.0, rollDeg)),
+        pxPerMm = pxPerMm,
+        distanceMm = null,
+        opacity = opacity,
     )
 
+    private fun width(q: SpriteQuad) = hypot(q.corners[1].x - q.corners[0].x, q.corners[1].y - q.corners[0].y)
+
     @Test
-    fun `sprite is drawn at the frame's real width`() {
-        // Guide example: 50 px irises, so 11.7 / 50 = 0.234 mm per pixel.
-        val p = placeSprite(SyntheticSnapshot.frame(), anchors, totalWidthMm = 135.0, spriteWidthPx = 1200, spriteHeightPx = 444)
-        val drawnWidthPx = 1200 * p.scale
-        assertEquals(135.0 / 0.234, drawnWidthPx, 1e-6)
+    fun `picture is drawn at the frame's real width`() {
+        val q = placeSprite(head(), anchors, totalWidthMm = 135.0, spriteWidthPx = 1200, spriteHeightPx = 444)
+        assertEquals(135.0 / 0.234, width(q), 1e-6)
     }
 
     @Test
     fun `lens centres go between the pupils, a little below`() {
-        val p = placeSprite(SyntheticSnapshot.frame(), anchors, 135.0, 1200, 444)
-        assertEquals(Point2(640.0, 300.0), p.eyeMidImage)
-        assertEquals(600.0, p.anchorSprite.x, 1e-9)
-        // Lens centre line at 0.52 of the height, raised by 2 mm (1200 px / 135 mm per mm).
-        assertEquals(0.52 * 444 - PUPIL_ABOVE_LENS_CENTRE_MM * 1200 / 135.0, p.anchorSprite.y, 1e-9)
+        val q = placeSprite(head(), anchors, 135.0, 1200, 444)
+        // Facing the camera the quad is an upright rectangle: interpolate the lens midpoint.
+        val (tl, tr, _, bl) = q.corners
+        val lensX = tl.x + 0.5 * (tr.x - tl.x)
+        val lensY = tl.y + 0.52 * (bl.y - tl.y)
+        assertEquals(640.0, lensX, 1e-6)
+        assertEquals(300.0 + PUPIL_ABOVE_LENS_CENTRE_MM * pxPerMm, lensY, 1e-6)
     }
 
     @Test
-    fun `level eyes give no tilt`() {
-        val p = placeSprite(SyntheticSnapshot.frame(), anchors, 135.0, 1200, 444)
-        assertEquals(0.0, p.rotationDeg, 1e-9)
+    fun `turning the head narrows the picture`() {
+        val straight = width(placeSprite(head(), anchors, 135.0, 1200, 444))
+        val turned = width(placeSprite(head(yawDeg = 30.0), anchors, 135.0, 1200, 444))
+        assertEquals(cos(Math.toRadians(30.0)), turned / straight, 1e-6)
     }
 
     @Test
-    fun `tilt follows the eye line whichever iris is A`() {
-        val left = Point2(500.0, 300.0)
-        val right = Point2(800.0, 330.0)
-        val expected = Math.toDegrees(kotlin.math.atan2(30.0, 300.0))
-        assertEquals(expected, placeSprite(eyes(left, right), anchors, 135.0, 1200, 444, mmPerImagePx = 0.2).rotationDeg, 1e-9)
-        assertEquals(expected, placeSprite(eyes(right, left), anchors, 135.0, 1200, 444, mmPerImagePx = 0.2).rotationDeg, 1e-9)
+    fun `head tilt tilts the picture`() {
+        val q = placeSprite(head(rollDeg = 10.0), anchors, 135.0, 1200, 444)
+        val angle = Math.toDegrees(atan2(q.corners[1].y - q.corners[0].y, q.corners[1].x - q.corners[0].x))
+        assertEquals(10.0, abs(angle), 1e-6)
     }
 
     @Test
-    fun `scale passed in is used`() {
-        val p = placeSprite(eyes(Point2(500.0, 300.0), Point2(800.0, 300.0)), anchors, 140.0, 1400, 500, mmPerImagePx = 0.25)
-        assertEquals(140.0 / 0.25 / 1400, p.scale, 1e-12)
+    fun `opacity comes from the head`() {
+        assertEquals(0.4, placeSprite(head(opacity = 0.4), anchors, 135.0, 1200, 444).opacity)
+    }
+
+    @Test
+    fun `perspective draws the plate in front of the eyes a little larger`() {
+        val near = HeadFrame(Point2(640.0, 300.0), Mat3.IDENTITY, pxPerMm, distanceMm = 300.0, opacity = 1.0)
+        val w = width(placeSprite(near, anchors, 135.0, 1200, 444))
+        assertTrue(w > 135.0 * pxPerMm)
+        assertEquals(135.0 * pxPerMm * 300.0 / (300.0 - EYE_TO_FRAME_MM), w, 1e-6)
     }
 
     @Test
     fun `bad sizes are refused`() {
-        val f = SyntheticSnapshot.frame()
-        assertFailsWith<IllegalArgumentException> { placeSprite(f, anchors, 0.0, 1200, 444) }
-        assertFailsWith<IllegalArgumentException> { placeSprite(f, anchors, 135.0, 0, 444) }
-    }
-
-    @Test
-    fun `smoother calms a jittering still face`() {
-        val smoother = PlacementSmoother()
-        val base = placeSprite(SyntheticSnapshot.frame(), anchors, 135.0, 1200, 444)
-        val raw = mutableListOf<Double>()
-        val smooth = mutableListOf<Double>()
-        for (i in 0 until 90) {
-            val jitter = if (i % 2 == 0) 4.0 else -4.0
-            val p = base.copy(eyeMidImage = Point2(base.eyeMidImage.x + jitter, base.eyeMidImage.y))
-            raw += p.eyeMidImage.x
-            smooth += smoother.smooth(p, i / 30.0).eyeMidImage.x
-        }
-        fun spread(v: List<Double>) = v.takeLast(30).let { it.max() - it.min() }
-        assertTrue(spread(smooth) < spread(raw) / 4, "smoothed spread ${spread(smooth)} vs raw ${spread(raw)}")
-        assertTrue(abs(smooth.last() - base.eyeMidImage.x) < 1.0)
+        assertFailsWith<IllegalArgumentException> { placeSprite(head(), anchors, 0.0, 1200, 444) }
+        assertFailsWith<IllegalArgumentException> { placeSprite(head(), anchors, 135.0, 0, 444) }
     }
 }

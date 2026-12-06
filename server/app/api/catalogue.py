@@ -6,13 +6,13 @@ from sqlalchemy.orm import Session
 from app.db import queries
 from app.db.session import get_db
 from app.models.schemas import FrameOut, ToleranceBandOut
-from app.models.tables import Frame, FrameSprite, ToleranceBand
+from app.models.tables import Frame, FrameModel, FrameSprite, ToleranceBand
 from app.storage.urls import sprite_url
 
 router = APIRouter()
 
 
-def frame_out(frame: Frame, sprite: FrameSprite | None, base_url: str) -> FrameOut:
+def frame_out(frame: Frame, sprite: FrameSprite | None, model: FrameModel | None, base_url: str) -> FrameOut:
     return FrameOut(
         id=frame.id,
         name=frame.name,
@@ -27,6 +27,7 @@ def frame_out(frame: Frame, sprite: FrameSprite | None, base_url: str) -> FrameO
         price_rs=frame.price_rs,
         sprite_url=sprite_url(sprite.storage_key, base_url) if sprite else None,
         anchors=sprite.anchors if sprite else None,
+        model_url=sprite_url(model.storage_key, base_url) if model else None,
     )
 
 
@@ -37,9 +38,9 @@ def list_frames(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[FrameOut]:
-    """Approved frames, one page at a time, each with its current front sprite."""
+    """Approved frames, one page at a time, each with its current front sprite and 3D model."""
     base = str(request.base_url)
-    return [frame_out(f, s, base) for f, s in queries.list_approved_frames(db, limit, offset)]
+    return [frame_out(f, s, m, base) for f, s, m in queries.list_approved_frames(db, limit, offset)]
 
 
 @router.get("/frames/{frame_id}", response_model=FrameOut)

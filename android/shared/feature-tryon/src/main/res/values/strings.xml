@@ -25,6 +25,7 @@
     <string name="tryon_no_frames">No frames in the catalogue yet.</string>
     <string name="tryon_no_face">Look at the screen</string>
     <string name="tryon_no_sprite">No picture for this frame yet</string>
+    <string name="tryon_3d_badge" translatable="false">3D</string>
     <string name="tryon_sort_fit">Best fit first</string>
     <string name="tryon_sort_catalogue">Catalogue order</string>
     <string name="tryon_price">Rs %1$,d</string>

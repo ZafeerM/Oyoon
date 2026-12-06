@@ -51,6 +51,22 @@ Rules: `(frame_id, view, version)` is unique, and at most one row per `(frame_id
 `is_current` (partial unique index). The frame list reads frames and their current front sprite
 in **one join query** (`db/queries.py`); there is no ORM lazy loading, and a test checks it.
 
+### `frame_models`: 3D models (.glb), one row per version
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID, primary key | |
+| `frame_id` | text(32), links to `frames.id` | Deleted with the frame |
+| `version` | integer | 1, 2, 3 … per frame; an upload adds a version, nothing is overwritten |
+| `storage_key` | text(300) | Key in R2 / the local folder: `frames/<frame_id>/model-v<version>.glb` |
+| `size_bytes` | integer | File size |
+| `is_current` | boolean | The version the app draws |
+| `created_at` | timestamp | |
+
+Rules: `(frame_id, version)` is unique, and at most one row per `frame_id` has `is_current`
+(partial unique index). Optional: a frame without a model is drawn from its sprite. The frame
+list joins the current model in the same one query as the sprite.
+
 ### `tolerance_bands`: fit rating rules
 
 | Column | Type | Notes |
@@ -76,6 +92,9 @@ pictures themselves (in R2).
   `Cache-Control: public, max-age=31536000, immutable`. Files are never overwritten.
 - Picture rules (checked on upload): PNG with transparency, 1000–2000 px wide, wider than tall,
   at most 1 MB. See [`../contracts/fixtures/README.md`](../contracts/fixtures/README.md).
+- 3D models go in the same bucket as `frames/<frame_id>/model-v<version>.glb`
+  (`model/gltf-binary`). The server checks it is a whole glTF 2.0 binary with a mesh and at most
+  2 MB (`MODEL_MAX_BYTES`); the app checks the size and triangle count when it reads it.
 - Without R2 settings (local development) uploads go to `LOCAL_SPRITES_DIR` and the API serves
   that folder under `/sprites`. By default that is the placeholder sprites in
   `contracts/fixtures/sprites/`.
@@ -143,12 +162,14 @@ See [`../contracts/openapi.yaml`](../contracts/openapi.yaml) for the full shapes
 
 - `GET /health`: liveness check
 - `GET /frames?limit=50&offset=0`: approved frames, one page, each with its current front sprite
-  (`sprite_url`, `anchors`; null when there is none)
+  (`sprite_url`, `anchors`; null when there is none) and current 3D model (`model_url`, or null)
 - `GET /frames/{id}`: one approved frame, or 404
 - `GET /tolerance-bands`: contents of `contracts/tolerance-bands.json`
 - `POST /admin/frames/{id}/sprites` (header `X-Admin-Key`, multipart `file` + `anchors` JSON text):
   checks the picture, stores it as a new version and makes it current. 401 wrong key, 404 no such
   frame, 422 rule broken (the message says which), 503 uploads off.
+- `POST /admin/frames/{id}/model` (header `X-Admin-Key`, multipart `file`): same for a `.glb` 3D
+  model. Same status codes.
 - `GET /sprites/...`: the local sprite folder, only when `SPRITE_BASE_URL` is empty
 
 ## Settings (environment variables, put secrets in `server/.env`, never in git)
@@ -161,3 +182,4 @@ See [`../contracts/openapi.yaml`](../contracts/openapi.yaml) for the full shapes
 - `R2_ENDPOINT` (`https://<account-id>.r2.cloudflarestorage.com`), `R2_ACCESS_KEY_ID`,
   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (`oyoon-sprites`): all four set means uploads go to R2
 - `ADMIN_API_KEY`: key for the admin endpoints; empty turns uploads off
+- `MODEL_MAX_BYTES`: largest 3D model upload (default 2000000)

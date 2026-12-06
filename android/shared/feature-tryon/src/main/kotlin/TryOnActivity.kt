@@ -28,13 +28,18 @@ import oyoon.core.geometry.HeadPose
 import oyoon.core.measure.measureFrame
 import oyoon.core.model.CatalogueFrame
 import oyoon.core.model.ToleranceBand
-import oyoon.core.tryon.PlacementSmoother
+import oyoon.core.tryon.FACING_MAX_DEG
+import oyoon.core.tryon.HeadFrame
+import oyoon.core.tryon.HeadTracker
+import oyoon.core.tryon.ModelRenderer
 import oyoon.core.tryon.placeSprite
 import oyoon.feature.tryon.data.CatalogueRepository
+import oyoon.feature.tryon.data.ModelCache
 import oyoon.feature.tryon.data.SpriteCache
 import oyoon.feature.tryon.data.TryOnPrefs
 import oyoon.feature.tryon.ui.CatalogueStatus
 import oyoon.feature.tryon.ui.FrameItem
+import oyoon.feature.tryon.ui.GlassesDraw
 import oyoon.feature.tryon.ui.PdEntryScreen
 import oyoon.feature.tryon.ui.Step
 import oyoon.feature.tryon.ui.TryOnScreen
@@ -46,13 +51,17 @@ import oyoon.tracking.landmarker.FrameSampler
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * Try-on: asks for the PD, then shows the camera with the picked glasses drawn on the face at
- * their real size, a frame picker and a fit rating for each frame.
+ * their real size, a frame picker and a fit rating for each frame. The glasses follow the head as
+ * it turns, fade out between 30 and 45 degrees and are hidden past that. Frames with a 3D model
+ * are drawn from it (with arms); others from their flat picture.
  *
- * Wiring only. Placement, smoothing and ratings are in `:shared:core`; camera and face tracking
- * in `:shared:tracking`; the catalogue and pictures in `data/`; the screens in `ui/`.
+ * Wiring only. Head tracking, placement, 3D drawing and ratings are in `:shared:core`; camera and
+ * face tracking in `:shared:tracking`; the catalogue, pictures and models in `data/`; the screens
+ * in `ui/`.
  * Declared as launcher by `apps/tryon`.
  */
 class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListener {
@@ -62,6 +71,7 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
     private lateinit var prefs: TryOnPrefs
     private lateinit var repository: CatalogueRepository
     private lateinit var sprites: SpriteCache
+    private lateinit var models: ModelCache
     private lateinit var previewView: PreviewView
     private lateinit var camera: FrontCamera
     private lateinit var landmarker: FaceLandmarkerHelper
@@ -77,13 +87,20 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
     @Volatile private var drawTarget: DrawTarget? = null
     private var catalogueFrames: List<CatalogueFrame> = emptyList()
     private var bands: List<ToleranceBand> = emptyList()
-    private val smoother = PlacementSmoother()
+    // Tracking thread only.
+    private val headTracker = HeadTracker()
     private val faceWidths = ArrayDeque<Double>()
+    private var lastPoseLogMs = 0L
     private var lastFitUpdateMs = 0L
     private var cameraStarted = false
 
-    /** The picked frame and its decoded picture size, for placement on the tracking thread. */
-    private data class DrawTarget(val frame: CatalogueFrame, val spriteWidth: Int, val spriteHeight: Int)
+    /** What the tracking thread draws for the picked frame. */
+    private sealed interface DrawTarget {
+        /** The flat picture, with its decoded size. */
+        class Flat(val frame: CatalogueFrame, val spriteWidth: Int, val spriteHeight: Int) : DrawTarget
+        /** The 3D model. The renderer is only used on the tracking thread. */
+        class Solid(val renderer: ModelRenderer) : DrawTarget
+    }
 
     private val requestCameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -99,6 +116,7 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
         prefs = TryOnPrefs(this, getString(R.string.tryon_default_server_url))
         repository = CatalogueRepository(this) { prefs.serverUrl }
         sprites = SpriteCache(this)
+        models = ModelCache(this)
         trackingExecutor = Executors.newSingleThreadExecutor()
         ioExecutor = Executors.newFixedThreadPool(2)
         landmarker = FaceLandmarkerHelper(applicationContext, this)
@@ -183,18 +201,26 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
     }
 
     private fun selectFrame(frameId: String) {
-        if (frameId == uiState.selectedId && uiState.sprite != null) return
+        if (frameId == uiState.selectedId && drawTarget != null) return
         val frame = catalogueFrames.firstOrNull { it.id == frameId } ?: return
         drawTarget = null
-        smoother.reset()
-        uiState = uiState.copy(selectedId = frameId, sprite = null, placement = null, spriteLoading = frame.sprite != null)
-        val url = frame.sprite?.url ?: return
+        uiState = uiState.copy(
+            selectedId = frameId, sprite = null, glasses = null,
+            spriteLoading = frame.sprite != null || frame.has3dModel,
+        )
+        if (frame.sprite == null && !frame.has3dModel) return
         ioExecutor.execute {
-            val bitmap = sprites.load(url)
+            // The model if there is one and it loads; the picture as well, as the fallback.
+            val renderer = frame.modelUrl?.let { models.load(it) }?.let { ModelRenderer(it) }
+            val bitmap = frame.sprite?.let { sprites.load(it.url) }
             runOnUiThread {
                 if (uiState.selectedId != frameId) return@runOnUiThread
                 uiState = uiState.copy(sprite = bitmap, spriteLoading = false)
-                drawTarget = bitmap?.let { DrawTarget(frame, it.width, it.height) }
+                drawTarget = when {
+                    renderer != null -> DrawTarget.Solid(renderer)
+                    bitmap != null -> DrawTarget.Flat(frame, bitmap.width, bitmap.height)
+                    else -> null
+                }
             }
         }
     }
@@ -218,7 +244,7 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
                     // A picked frame that is no longer in the catalogue is dropped; refreshFits picks another.
                     if (c.frames.none { it.id == uiState.selectedId }) {
                         drawTarget = null
-                        uiState = uiState.copy(selectedId = null, sprite = null, placement = null)
+                        uiState = uiState.copy(selectedId = null, sprite = null, glasses = null)
                     }
                     refreshFits()
                 }.onFailure { e ->
@@ -265,35 +291,64 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
             return
         }
         val nowSec = SystemClock.uptimeMillis() / 1000.0
-        // A strongly turned head makes the iris scale and the eye line unreliable: keep the last placement.
-        val turned = sample.transformMatrix?.let { abs(HeadPose.fromMatrix(it).yawDeg) > MAX_YAW_DEG } ?: false
-        val target = drawTarget
-        val placement = if (target != null && !turned) {
-            runCatching {
-                val anchors = target.frame.sprite!!.anchors
-                smoother.smooth(placeSprite(sample, anchors, target.frame.totalWidthMm, target.spriteWidth, target.spriteHeight), nowSec)
-            }.getOrNull()
-        } else null
+        // Null when the head cannot be placed or is turned past the fade: nothing is drawn then.
+        val head = headTracker.update(sample, nowSec)
+        val glasses = head?.let { h -> drawTarget?.let { draw(it, h) } }
 
-        val faceWidth = if (!turned) runCatching { measureFrame(sample).faceWidthMm }.getOrNull() else null
+        // Face width is only measured while facing the camera: turned, the face looks narrower.
+        val turn = sample.transformMatrix?.let { HeadPose.fromMatrix(it) }?.let { max(abs(it.yawDeg), abs(it.pitchDeg)) }
+        val facing = turn != null && turn <= FACING_MAX_DEG
+        val faceWidth = if (facing) runCatching { measureFrame(sample).faceWidthMm }.getOrNull() else null
         val medianWidth = faceWidth?.let { rememberFaceWidth(it) }
+        if (isDebugBuild && head != null) logPose(sample.transformMatrix!!, head)
 
         runOnUiThread {
             uiState = uiState.copy(
                 faceVisible = true,
                 imageWidth = resultBundle.inputImageWidth,
                 imageHeight = resultBundle.inputImageHeight,
-                placement = placement ?: uiState.placement.takeIf { turned },
+                glasses = glasses,
                 faceWidthMm = medianWidth ?: uiState.faceWidthMm,
             )
             maybeRefreshFits()
         }
     }
 
+    /** The picked frame drawn on [head]. Tracking thread. */
+    private fun draw(target: DrawTarget, head: HeadFrame): GlassesDraw? = runCatching {
+        when (target) {
+            is DrawTarget.Solid -> GlassesDraw.Solid(target.renderer.render(head))
+            is DrawTarget.Flat -> GlassesDraw.Flat(
+                placeSprite(head, target.frame.sprite!!.anchors, target.frame.totalWidthMm, target.spriteWidth, target.spriteHeight)
+            )
+        }
+    }.onFailure { Log.w(TAG, "drawing failed", it) }.getOrNull()
+
+    /**
+     * Debug builds: once a second, the numbers needed to check the head axes on a phone. Turn your
+     * head so your face's right side (the image's left, mirrored preview) comes toward the camera:
+     * yaw and xAxisZ should change sign together with what the glasses do on screen.
+     */
+    private fun logPose(matrix: FloatArray, head: HeadFrame) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastPoseLogMs < 1000) return
+        lastPoseLogMs = now
+        val pose = HeadPose.fromMatrix(matrix)
+        Log.d(
+            TAG,
+            "pose yaw=%.1f pitch=%.1f roll=%.1f xAxisZ=%.2f pxPerMm=%.2f dist=%s opacity=%.2f".format(
+                pose.yawDeg, pose.pitchDeg, pose.rollDeg, head.rotation.column(0).z, head.pxPerMm,
+                head.distanceMm?.let { "%.0f".format(it) }, head.opacity,
+            ),
+        )
+    }
+
     override fun onEmpty(inputImageWidth: Int, inputImageHeight: Int) {
-        smoother.reset()
+        // The next face may be someone else: start fresh, size included.
+        headTracker.reset()
+        headTracker.forgetSize()
         runOnUiThread {
-            uiState = uiState.copy(faceVisible = false, placement = null, imageWidth = inputImageWidth, imageHeight = inputImageHeight)
+            uiState = uiState.copy(faceVisible = false, glasses = null, imageWidth = inputImageWidth, imageHeight = inputImageHeight)
         }
     }
 
@@ -320,7 +375,6 @@ class TryOnActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerListen
     private companion object {
         const val TAG = "TryOnActivity"
         const val KEY_TRYING_ON = "trying_on"
-        const val MAX_YAW_DEG = 25.0
         const val FACE_WIDTH_WINDOW = 45
         const val FIT_REFRESH_MS = 1000L
     }

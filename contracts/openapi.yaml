@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Oyoon API
-  version: 0.2.0
+  version: 0.3.0
   description: >
-    Catalogue for the try-on app. The phone only reads (GET). Sprite uploads are for the team
-    and need the admin key. Sprite pictures are not served by this API: sprite_url points to
-    Cloudflare R2 (or to the API's /sprites folder in local development).
+    Catalogue for the try-on app. The phone only reads (GET). Sprite and 3D model uploads are for
+    the team and need the admin key. Files are not served by this API: sprite_url and model_url
+    point to Cloudflare R2 (or to the API's /sprites folder in local development).
 paths:
   /health:
     get:
@@ -96,6 +96,34 @@ paths:
         "404": { description: No frame with this id (approved or not) }
         "422": { description: Picture or anchors break the rules }
         "503": { description: Uploads are turned off (no ADMIN_API_KEY on the server) }
+  /admin/frames/{frame_id}/model:
+    post:
+      summary: Upload a new 3D model (.glb) version for a frame and make it current
+      parameters:
+        - { name: frame_id, in: path, required: true, schema: { type: string } }
+        - { name: X-Admin-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: glTF 2.0 binary (.glb) with a mesh, at most 2 MB. Model rules in contracts/fixtures/README.md
+      responses:
+        "201":
+          description: Model stored and made current
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Model" }
+        "401": { description: Missing or wrong admin key }
+        "404": { description: No frame with this id (approved or not) }
+        "422": { description: File breaks the rules }
+        "503": { description: Uploads are turned off (no ADMIN_API_KEY on the server) }
 components:
   schemas:
     Point:
@@ -134,6 +162,18 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/Anchors" }
             - { type: "null" }
+        model_url:
+          type: [string, "null"]
+          description: Current 3D model (.glb), null if none (the app then draws the sprite)
+    Model:
+      type: object
+      properties:
+        frame_id: { type: string }
+        version: { type: integer }
+        storage_key: { type: string, example: frames/f-0007/model-v1.glb }
+        size_bytes: { type: integer }
+        is_current: { type: boolean }
+        model_url: { type: string }
     Sprite:
       type: object
       properties:

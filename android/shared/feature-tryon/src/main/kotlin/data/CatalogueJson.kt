@@ -44,6 +44,8 @@ internal object CatalogueJson {
         colour = o.getString("colour"),
         priceRs = o.getInt("price_rs"),
         sprite = sprite(o),
+        // Older servers do not send model_url at all.
+        modelUrl = if (o.isNull("model_url")) null else o.getString("model_url").ifBlank { null },
     )
 
     /** The frame's sprite, or null when it has none or its anchors are broken (then it is not drawn). */

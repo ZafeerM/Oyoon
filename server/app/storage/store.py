@@ -65,3 +65,8 @@ def get_sprite_store() -> SpriteStore:
 def sprite_key(frame_id: str, view: str, version: int) -> str:
     """Object key for one sprite version, e.g. "frames/f-0007/front-v2.png"."""
     return f"frames/{frame_id}/{view}-v{version}.png"
+
+
+def model_key(frame_id: str, version: int) -> str:
+    """Object key for one 3D model version, e.g. "frames/f-0007/model-v1.glb"."""
+    return f"frames/{frame_id}/model-v{version}.glb"

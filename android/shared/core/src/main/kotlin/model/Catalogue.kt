@@ -20,7 +20,12 @@ data class CatalogueFrame(
     val colour: String,
     val priceRs: Int,
     val sprite: Sprite?,
+    /** The frame's 3D model (.glb), or null: then the flat sprite is drawn. */
+    val modelUrl: String? = null,
 ) {
+    /** True when the frame has a 3D model (shown with a "3D" badge in the picker). */
+    val has3dModel: Boolean get() = modelUrl != null
+
     /** The frame's own PD: lens width plus bridge (the "boxing" distance between lens centres). */
     val framePdMm: Double get() = (lensWidthMm + bridgeMm).toDouble()
 }

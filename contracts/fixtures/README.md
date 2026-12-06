@@ -24,3 +24,19 @@ together with the sample frames.
 ```
 
 `lens_left` and `hinge_left` are on the left of the picture as it is stored.
+
+## 3D model rules (optional, per frame)
+
+A frame may also have a 3D model. The app then draws the model (front and arms, turning with the
+head) instead of the flat sprite; the sprite is still needed for the picker and as a fallback.
+
+- glTF 2.0 binary (`.glb`), at most 2 MB and 20,000 triangles. Colours come from each material's
+  base colour and roughness; textures are ignored. `alphaMode: BLEND` parts are drawn see-through
+  (lenses).
+- Units are **metres** (glTF standard). Full front width 80–220 mm, so a model made in millimetres
+  is refused.
+- Origin: midway between the two lens centres, on the back face of the front (the side facing the
+  eyes). Axes: x to the right as seen from the front (the wearer's left), y up, z out of the
+  front toward the viewer. The arms run back along -z.
+- The app treats triangles more than 8 mm behind the front as arms, and shows each arm only when
+  that side of the head turns toward the camera.
