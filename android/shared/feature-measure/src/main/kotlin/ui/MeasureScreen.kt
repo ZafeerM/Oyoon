@@ -19,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,8 +50,9 @@ private val Scrim = Color(0x99000000)
 
 /**
  * Live measurement screen (S2-AND-2): camera preview with the face mesh, a bright halo with
- * an oval face guide, a status chip and the live PD. Debug builds also get timing text and
- * switches for resolution, landmark labels, the overlay and the MediaPipe delegate.
+ * an oval face guide, a status chip and the live PD. Debug builds also get switches for the
+ * debug text (timing, iris, pose, distance; off by default), resolution, landmark labels, the
+ * overlay and the MediaPipe delegate.
  */
 @Composable
 fun MeasureScreen(
@@ -66,6 +71,7 @@ fun MeasureScreen(
     onStart: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    var showDebugInfo by rememberSaveable { mutableStateOf(false) }
     MaterialTheme(colorScheme = darkColorScheme()) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val screen = with(LocalDensity.current) { Size(maxWidth.toPx(), maxHeight.toPx()) }
@@ -108,7 +114,7 @@ fun MeasureScreen(
                         StatusChip(chipText(state.status), chipColour(state.status))
                         fitText(fit)?.let { StatusChip(it, ChipGrey) }
                     }
-                    if (isDebugBuild && state.debugLines.isNotEmpty()) DebugText(state.debugLines)
+                    if (isDebugBuild && showDebugInfo && state.debugLines.isNotEmpty()) DebugText(state.debugLines)
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,7 +124,8 @@ fun MeasureScreen(
                     )
                     if (isDebugBuild) {
                         DebugBar(
-                            resolution, showLabels, overlayMode, delegateMode,
+                            showDebugInfo, resolution, showLabels, overlayMode, delegateMode,
+                            { showDebugInfo = !showDebugInfo },
                             onResolutionSelected, onToggleLabels, onOverlaySelected, onDelegateSelected,
                         )
                     }
@@ -186,10 +193,12 @@ private fun DebugText(lines: List<String>) {
 
 @Composable
 private fun DebugBar(
+    showDebugInfo: Boolean,
     resolution: AnalysisResolution,
     showLabels: Boolean,
     overlayMode: OverlayMode,
     delegateMode: DelegateMode,
+    onToggleDebugInfo: () -> Unit,
     onResolutionSelected: (AnalysisResolution) -> Unit,
     onToggleLabels: () -> Unit,
     onOverlaySelected: (OverlayMode) -> Unit,
@@ -215,6 +224,7 @@ private fun DebugBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            DebugButton(stringResource(R.string.debug_info), selected = showDebugInfo, onClick = onToggleDebugInfo)
             DebugButton(stringResource(R.string.labels), selected = showLabels, onClick = onToggleLabels)
             // Each tap moves to the next mode; the button shows the current one.
             DebugButton(stringResource(overlayLabel(overlayMode)), selected = overlayMode != OverlayMode.OFF) {

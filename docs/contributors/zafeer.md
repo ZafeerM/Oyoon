@@ -2,6 +2,18 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-06: App icons; PD debug text on/off
+
+- PR: working branch → `Development`
+- Changed:
+  - Launcher icons for both apps from the Oyoon logo: "LIVE PD" (PD app) and "TRY-ON" (try-on
+    app) on a yellow pill, Oyoon purple background. Adaptive icons for Android 8+, square and
+    round icons for Android 7.
+  - PD app (debug builds): a "Debug info" button turns the debug text on and off (off at start);
+    FPS removed from the debug text (still in Logcat).
+- Checked: `./gradlew checkCode` passed; both APKs build. Not checked: icons and the debug
+  button on a phone (tablet battery flat).
+
 ## 2026-12-06: Fit ratings shown with reasons; textured 3D models
 
 - PR: working branch → `Development`

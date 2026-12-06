@@ -18,7 +18,7 @@
  * into a single Activity; removed navigation, settings sheet, blendshapes
  * list and back camera; uses ResolutionSelector instead of the deprecated
  * target aspect ratio; UI moved to Compose with a validity-gated live PD and
- * debug controls for analysis resolution, landmark labels, FPS and iris width;
+ * debug controls for analysis resolution, landmark labels and iris width;
  * full screen brightness while measuring; debug overlay and delegate switches
  * and per-stage timing; Start button, hold countdown and locked final PD with
  * sounds and haptics.
@@ -87,7 +87,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     private lateinit var faceLandmarkerHelper: FaceLandmarkerHelper
     private lateinit var camera: FrontCamera
 
-    /** Debug tools (FPS, resolution, iris px, labels) only in debuggable builds. */
+    /** Debug tools (resolution, iris px, labels) only in debuggable builds. */
     private var isDebugBuild = false
 
     // Compose state, written on the main thread only.
@@ -322,7 +322,7 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
         val captureState = stepCapture(sample, update?.gate)
         val resultMs = SystemClock.uptimeMillis() - resultStart
         val fps = fpsCounter.tick()
-        val debugLines = if (isDebugBuild) debugLines(resultBundle, sample, fps, resultMs) else emptyList()
+        val debugLines = if (isDebugBuild) debugLines(resultBundle, sample, resultMs) else emptyList()
         if (isDebugBuild) logTiming(resultBundle, resultMs, fps)
         val status = when (val gate = update?.gate) {
             null -> ChipStatus.Searching
@@ -351,8 +351,8 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
 
     override fun onEmpty(inputImageWidth: Int, inputImageHeight: Int) {
         val captureState = stepCapture(null, null)
-        val fps = fpsCounter.tick()
-        val debugLines = if (isDebugBuild) debugLines(null, null, fps, 0L) else emptyList()
+        fpsCounter.tick()
+        val debugLines = if (isDebugBuild) debugLines(null, null, 0L) else emptyList()
         runOnUiThread {
             uiState = uiState.copy(
                 face = null, status = ChipStatus.Searching, debugLines = debugLines, capture = captureState,
@@ -371,12 +371,11 @@ class MeasureActivity : ComponentActivity(), FaceLandmarkerHelper.LandmarkerList
     private fun debugLines(
         bundle: FaceLandmarkerHelper.ResultBundle?,
         sample: FrameSample?,
-        fps: Float,
         resultMs: Long,
     ): List<String> {
         val delegate = faceLandmarkerHelper.delegate?.name ?: "?"
         val lines = mutableListOf(
-            getString(R.string.debug_timing, delegate, bundle?.inferenceTimeMs ?: 0L, fps),
+            getString(R.string.debug_timing, delegate, bundle?.inferenceTimeMs ?: 0L),
             getString(
                 R.string.debug_stages,
                 bundle?.convertMs ?: 0L, bundle?.mediapipeMs ?: 0L, resultMs, drawTimer.lastMicros / 1000.0,
