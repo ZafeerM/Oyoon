@@ -172,9 +172,27 @@ See [`../contracts/openapi.yaml`](../contracts/openapi.yaml) for the full shapes
   model. Same status codes.
 - `GET /sprites/...`: the local sprite folder, only when `SPRITE_BASE_URL` is empty
 
+## Deploy on Render
+
+`render.yaml` (repo root) is a Render Blueprint: a free Postgres (`oyoon-db`) and the API
+(`oyoon-api`, this folder's Dockerfile, branch `main`, Singapore). Migrations run on every start
+(`start.sh`).
+
+1. Render dashboard → **New → Blueprint** → pick the `Oyoon` repo → **Apply**.
+2. Paste the secrets Render asks for (`SPRITE_BASE_URL`, the four `R2_*`, `ADMIN_API_KEY`), the
+   same values as `server/.env`. `DATABASE_URL` is filled in from `oyoon-db` by Render.
+3. After the first deploy, load the data from a laptop with the database's **External Database
+   URL** (Render → `oyoon-db` → Connections):
+   `DATABASE_URL=<external url> python -m app.seed` loads frames, sprite rows and tolerance bands;
+   then upload 3D models with `POST /admin/frames/{id}/model`.
+
+Notes: free web services sleep when idle (first request ~30–50 s); free Postgres is deleted
+after about 30 days unless upgraded. Pushes to `main` that touch `server/` redeploy the API.
+
 ## Settings (environment variables, put secrets in `server/.env`, never in git)
 
-- `DATABASE_URL`: SQLAlchemy URL (default: local Postgres)
+- `DATABASE_URL`: SQLAlchemy URL (default: local Postgres). `postgres://` and `postgresql://`
+  URLs (as Render gives them) get the `psycopg` driver added.
 - `CONTRACTS_DIR`: folder with the `contracts/` files used by `app.seed`
 - `SPRITE_BASE_URL`: public base URL of the R2 bucket (r2.dev link or own domain). Empty: the API
   serves `LOCAL_SPRITES_DIR` itself.

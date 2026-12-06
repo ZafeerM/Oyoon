@@ -2,6 +2,15 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-06: Render Blueprint for the API and database
+
+- PR: working branch → `Development` → `main`
+- Changed: `render.yaml` (free Postgres `oyoon-db` and Docker web service `oyoon-api`, secrets
+  entered on Render), `DATABASE_URL` accepts Render's `postgres://` URLs, deploy steps in
+  `server/README.md`.
+- Checked: `pytest` 43 passed (2 new). Not checked in this change: the Render deploy itself
+  (the Blueprint is applied on Render after merging to `main`).
+
 ## 2026-12-06: App icons; PD debug text on/off
 
 - PR: working branch → `Development`
