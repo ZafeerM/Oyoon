@@ -37,6 +37,58 @@ class GlbReaderTest {
         return out.array()
     }
 
+    /**
+     * The same rectangle with normals, texture coordinates and an image (any bytes: the reader
+     * does not decode it). With [texturedMaterial] false the material has no texture.
+     */
+    private fun texturedGlb(texturedMaterial: Boolean = true): ByteArray {
+        val pos = floatArrayOf(-0.07f, -0.02f, 0f, 0.07f, -0.02f, 0f, 0.07f, 0.02f, 0f, -0.07f, 0.02f, 0f)
+        val nrm = floatArrayOf(0f, 0f, 2f, 0f, 0f, 2f, 0f, 0f, 2f, 0f, 0f, 2f) // not unit: the reader normalises
+        val uv = floatArrayOf(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f)
+        val idx = shortArrayOf(0, 1, 2, 0, 2, 3)
+        val image = byteArrayOf(1, 2, 3, 4)
+        val bin = ByteBuffer.allocate(48 + 48 + 32 + 12 + 4).order(ByteOrder.LITTLE_ENDIAN)
+        pos.forEach { bin.putFloat(it) }; nrm.forEach { bin.putFloat(it) }; uv.forEach { bin.putFloat(it) }
+        idx.forEach { bin.putShort(it) }; bin.put(image)
+        val texture = if (texturedMaterial) ""","baseColorTexture":{"index":0}""" else ""
+        val json = """{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
+            "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1]$texture}}],
+            "textures":[{"source":0}],"images":[{"bufferView":4,"mimeType":"image/png"}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},
+                         {"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"},
+                         {"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"},
+                         {"bufferView":3,"componentType":5123,"count":6,"type":"SCALAR"}],
+            "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":48},
+                           {"buffer":0,"byteOffset":96,"byteLength":32},{"buffer":0,"byteOffset":128,"byteLength":12},
+                           {"buffer":0,"byteOffset":140,"byteLength":4}],
+            "buffers":[{"byteLength":144}]}""".toByteArray()
+        val jsonPadded = json + ByteArray((4 - json.size % 4) % 4) { ' '.code.toByte() }
+        val out = ByteBuffer.allocate(12 + 8 + jsonPadded.size + 8 + 144).order(ByteOrder.LITTLE_ENDIAN)
+        out.putInt(0x46546C67).putInt(2).putInt(out.capacity())
+        out.putInt(jsonPadded.size).putInt(0x4E4F534A).put(jsonPadded)
+        out.putInt(144).putInt(0x004E4942).put(bin.array())
+        return out.array()
+    }
+
+    @Test
+    fun `reads normals, texture coordinates and the texture image`() {
+        val m = GlbReader.read(texturedGlb())
+        assertTrue(m.parts.single().textured)
+        assertEquals(listOf(1, 2, 3, 4), m.texture!!.map { it.toInt() })
+        assertEquals(listOf(0f, 1f, 1f, 1f, 1f, 0f, 0f, 0f), m.uvs!!.toList())
+        assertEquals(listOf(0f, 0f, 1f), m.normals!!.take(3))
+    }
+
+    @Test
+    fun `a material without a texture is drawn in its colour`() {
+        val m = GlbReader.read(texturedGlb(texturedMaterial = false))
+        assertFalse(m.parts.single().textured)
+        assertEquals(null, m.texture)
+        assertEquals(null, m.uvs)
+        assertTrue(m.normals != null)
+    }
+
     @Test
     fun `reads triangles, size in mm and material`() {
         val m = GlbReader.read(glb())

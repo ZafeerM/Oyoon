@@ -12,11 +12,15 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.tryon`.
    centres sit on the pupils and the glasses turn, nod and tilt with the head (3D), smoothed so
    they do not jitter. They fade out between 30° and 45° of turn and are hidden past that.
    Frames with a 3D model (`model_url`, gold "3D" tag in the picker) are drawn from the model,
-   arms included; others from the flat picture.
+   arms included, with the model's photo texture and smooth (rounded) shading; others from the
+   flat picture.
 3. **Frame picker and rating.** Frames along the bottom, best fit first (or catalogue order). The
    card shows name, sizes, price and two checks: **PD** (frame PD = lens + bridge, minus your PD)
    and **width** (frame width minus your face width, measured live). Each is Good / OK / Poor
-   from the tolerance bands; while the bands are placeholders it says "not rated yet".
+   from the tolerance bands. Each check shows the numbers behind it (for example frame PD 70 =
+   lens 52 + bridge 18 vs your 64), what that means for the wearer and why it got its rating, and
+   a small bar with the Good (green) and OK (amber) ranges and a tick at your value. While the
+   bands are placeholders it says "not rated yet".
 
 ## Layout (layers)
 
@@ -31,7 +35,8 @@ now and by the final `apps/oyoon` later. Root package `oyoon.feature.tryon`.
     stay in memory and on disk. A sprite URL never changes its picture, so the disk copy never
     goes stale.
   - `ModelCache`: the same for `.glb` 3D models, read with `GlbReader`. A model that fails or is
-    refused falls back to the picture.
+    refused falls back to the picture. The texture is decoded once, with a white strip added
+    below it so untextured parts draw in the same single `drawVertices` call.
   - `TryOnPrefs`: the PD and, in debug builds, the server address.
 - `ui/`: `PdEntryScreen`, `TryOnScreen` (picker, fit card, status), `GlassesOverlay` (maps
   camera pixels to the screen; warps the picture onto its four corners, or draws the model's

@@ -2,17 +2,17 @@
   {
     "check": "pd",
     "good_min_mm": 0.0,
-    "good_max_mm": 0.0,
-    "ok_min_mm": 0.0,
-    "ok_max_mm": 0.0,
-    "source": "PLACEHOLDER - QA to replace with a real band and its source. Value checked: frame PD (lens_width_mm + bridge_mm) minus the user's PD, in mm."
+    "good_max_mm": 6.0,
+    "ok_min_mm": -2.0,
+    "ok_max_mm": 10.0,
+    "source": "Team starting values (2026-12-06), QA to confirm with fitted wearers. Value checked: frame PD (lens_width_mm + bridge_mm) minus the user's PD, in mm. Optician rule of thumb: each lens centre is moved inward by half of this (decentration). Up to about 3 mm per eye is routine (Good); up to 5 mm per eye still works but lenses get thicker at the edge (OK). A frame PD smaller than the user's puts the eyes outside the lens centres, so only 2 mm (1 mm per eye) is allowed."
   },
   {
     "check": "width",
-    "good_min_mm": 0.0,
-    "good_max_mm": 0.0,
-    "ok_min_mm": 0.0,
-    "ok_max_mm": 0.0,
-    "source": "PLACEHOLDER - QA to replace with a real band and its source. Value checked: frame total_width_mm minus the user's face width (landmarks 234 to 454), in mm."
+    "good_min_mm": -6.0,
+    "good_max_mm": 4.0,
+    "ok_min_mm": -12.0,
+    "ok_max_mm": 8.0,
+    "source": "Team starting values (2026-12-06), QA to confirm with fitted wearers. Value checked: frame total_width_mm minus the user's face width (landmarks 234 to 454), in mm. Optician rule of thumb: the frame front should be about as wide as the face at the temples. A little narrower is fine; wider makes the arms bow out and the frame slide."
   }
 ]

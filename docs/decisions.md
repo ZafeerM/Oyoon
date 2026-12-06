@@ -4,6 +4,50 @@ Every decision, newest first, with its date and reason.
 
 ---
 
+## 2026-12-06 — 3D models: photo textures and smooth shading (DECIDED)
+
+**Question:** The first K032 model was flat colours with sharp, flat-shaded edges. It did not
+look like the real frame (wrong arm colours, no ribs, no shine). How do we make it look real?
+
+**Decision:**
+- Models carry their real photos as **one texture atlas** (base-colour texture, float
+  `TEXCOORD_0`), and **vertex normals** for smooth shading. `GlbReader` reads both.
+- The renderer lights each corner on its own (rounded edges shade smoothly). Textured parts are
+  multiplied by the light only (the photo has its own shine); plain parts keep their highlight.
+- Android draws the whole model in **one `drawVertices` call** with a `BitmapShader`: the texture
+  gets a white strip at the bottom and untextured triangles take their colour from it. Before
+  Android 10 each triangle is one flat colour sampled from the texture.
+- K032 v2: front textured from the front photo, arm outer face from the side photo (black ribs,
+  red rim, hinge pins), red inner faces and edges, glossy black rim edges rounded by normals.
+  1,831 triangles, 172 KB.
+
+**Reason:** Real photos are the cheapest way to real colours and texture. One draw call keeps it
+fast on low-end phones. No GPU library needed.
+
+---
+
+## 2026-12-06 — Fit rating: starting tolerance bands, reasons on the card (DECIDED)
+
+**Question:** The try-on never showed Good / OK / Poor. Why, and what should it show?
+
+**Cause:** Both rows in `contracts/tolerance-bands.json` were placeholders (all zero, source
+`PLACEHOLDER`), and the app does not rate with placeholders, so every frame said "not rated yet".
+
+**Decision:** Team starting values, to be confirmed by QA with fitted wearers:
+
+| Check | Value | Good | OK | Reason |
+|---|---|---|---|---|
+| `pd` | frame PD (lens + bridge) − your PD | 0 to +6 mm | −2 to +10 mm | Each lens centre moves inward by half the value. Up to ~3 mm per eye is routine; up to 5 mm works with thicker lens edges. A frame PD smaller than yours puts your eyes outside the lens centres, so little is allowed. |
+| `width` | frame total width − face width (landmarks 234–454) | −6 to +4 mm | −12 to +8 mm | The front should be about as wide as the face. A little narrower is fine; wider makes the arms bow out and the frame slide. |
+
+The fit card now shows, for each check: the numbers behind it, what it means for the wearer, why
+it got its rating, and a small bar with the Good and OK ranges and a tick at the user's value.
+
+**Reason:** Opticians' rules of thumb, not a standard; written as the band `source` so they can
+be replaced without an app update (the bands come from the server).
+
+---
+
 ## 2026-12-06 — Try-on: glasses follow the head in 3D; optional 3D models (DECIDED)
 
 **Question:** When the head turns, the glasses stayed where they were (placement stopped past

@@ -2,6 +2,22 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-06: Fit ratings shown with reasons; textured 3D models
+
+- PR: working branch → `Development`
+- Changed:
+  - Fit rating: starting tolerance bands in `contracts/tolerance-bands.json` (were placeholders,
+    so nothing was rated). The fit card shows the numbers, what they mean, why the rating, and a
+    Good/OK range bar for PD and width. `CheckResult` carries its band.
+  - 3D models: `GlbReader` reads vertex normals, `TEXCOORD_0` and one texture image;
+    `ModelRenderer` shades per corner and passes texture coordinates; the try-on draws the
+    texture in one `drawVertices` call. K032 model v2 rebuilt from the photos with real textures
+    and rounded edges, uploaded as `model-v2.glb`.
+  - Docs: model rules in `contracts/fixtures/README.md`, `feature-tryon` README, decisions.
+- Checked: `./gradlew checkCode` passed (new reader and renderer tests); `pytest` 41 passed;
+  on the Samsung tablet: fit card shows ratings, K032 draws with its textures. Not checked:
+  Android 9 and older fallback (no device).
+
 ## 2026-12-06: Try-on glasses follow the head in 3D; 3D frame models
 
 - PR: Development → main (branch `tryon` merged into `Development`)
