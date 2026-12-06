@@ -25,6 +25,7 @@ def test_frame_has_guide_fields(client: TestClient) -> None:
     assert set(frame) == {
         "id", "name", "lens_width_mm", "lens_height_mm", "bridge_mm", "temple_length_mm",
         "total_width_mm", "shape", "material", "colour", "price_rs", "sprite_url", "anchors",
+        "model_url",
     }
     assert frame["name"] == CATALOGUE[0]["name"]
 
@@ -41,12 +42,10 @@ def test_unapproved_frame_is_hidden(client: TestClient, db: Session) -> None:
     assert client.get(f"/frames/{CATALOGUE[0]['id']}").status_code == 404
 
 
-def test_sprite_url_is_built_from_sprite_key(client: TestClient, db: Session) -> None:
-    frame = db.get(Frame, CATALOGUE[0]["id"])
-    frame.sprite_key = "f-sample-1/front.png"
-    db.commit()
-    body = client.get(f"/frames/{frame.id}").json()
-    assert body["sprite_url"] == f"{settings.sprite_base_url}/f-sample-1/front.png"
+def test_sprite_url_uses_sprite_base_url_when_set(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "sprite_base_url", "https://cdn.example/sprites")
+    body = client.get(f"/frames/{CATALOGUE[0]['id']}").json()
+    assert body["sprite_url"] == f"https://cdn.example/sprites/frames/{CATALOGUE[0]['id']}/front-v1.png"
 
 
 def test_tolerance_bands_match_contracts_file(client: TestClient) -> None:

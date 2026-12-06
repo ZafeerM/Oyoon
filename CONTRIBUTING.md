@@ -9,6 +9,17 @@ Read this file before you open, approve or merge a pull request.
 and in CI.** A green build on `main` is everyone's starting point. A broken `main` blocks the
 whole team.
 
+## Branches
+
+- `main` is the release branch.
+- `Development` is the development branch. Dev builds come **only** from `Development`.
+- Working branches (`feature/…`, `fix/…`, `perf/…` and so on) merge into `Development` directly.
+  No pull request is needed for this step.
+- Anything that goes into `main` needs a pull request. That includes `Development` → `main` and any
+  other branch that merges back to `main`.
+- **`Development` may not be deleted.** It is never removed after a merge, and nobody may force-push
+  over it.
+
 ## Before you open a pull request
 
 1. Update your branch with the latest `main` and fix any conflicts:
@@ -100,7 +111,7 @@ Check every box:
 - [ ] Someone other than the author has reviewed it, when possible.
 
 Use a merge commit (the default "Create a merge commit" button) so the branch history is kept.
-Delete the branch after the merge.
+Delete the branch after the merge, except `Development`, which must never be deleted.
 
 ## CI
 

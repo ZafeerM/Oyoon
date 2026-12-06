@@ -1,6 +1,8 @@
 package oyoon.core.model
 
 import oyoon.core.geometry.Point2
+import oyoon.core.measure.IrisWidth
+import oyoon.core.measure.computeIrisWidth
 
 /**
  * Everything :core needs from one camera frame. Landmarks are in image pixels.
@@ -20,6 +22,15 @@ data class FrameSample(
     val transformMatrix: FloatArray? = null,
     /** Mean luma (0-255) of the face area, or null if not measured (gate then skips TOO_DARK). */
     val brightness: Double? = null,
+    /** Pixel rows through iris A, for the limbus edge finder; null if not sampled. */
+    val irisScanA: IrisScan? = null,
+    /** Pixel rows through iris B; null if not sampled. */
+    val irisScanB: IrisScan? = null,
+    /**
+     * Camera focal length in pixels of this image, or null if not known. Needed to work out
+     * the camera distance, which corrects the PD for the eyes turning inward (near to far PD).
+     */
+    val focalLengthPx: Double? = null,
 ) {
     init {
         require(imageWidth > 0 && imageHeight > 0) {
@@ -29,6 +40,12 @@ data class FrameSample(
             "transformation matrix must have 16 values, had ${transformMatrix?.size}"
         }
     }
+
+    /**
+     * The frame's scale iris width, worked out once: the gate, the PD median and the log all
+     * ask for it, and the PD median asks again for every frame in its window. Not in equals.
+     */
+    internal val irisWidthCache: IrisWidth by lazy(LazyThreadSafetyMode.PUBLICATION) { computeIrisWidth(this) }
 
     /** Pixel position of landmark [index]; throws if the frame does not have it. */
     fun px(index: Int): Point2 =
@@ -41,7 +58,10 @@ data class FrameSample(
             imageHeight == other.imageHeight &&
             landmarksPx == other.landmarksPx &&
             transformMatrix.contentEquals(other.transformMatrix) &&
-            brightness == other.brightness
+            brightness == other.brightness &&
+            irisScanA == other.irisScanA &&
+            irisScanB == other.irisScanB &&
+            focalLengthPx == other.focalLengthPx
 
     override fun hashCode(): Int {
         var h = imageWidth
@@ -49,6 +69,9 @@ data class FrameSample(
         h = 31 * h + landmarksPx.hashCode()
         h = 31 * h + transformMatrix.contentHashCode()
         h = 31 * h + brightness.hashCode()
+        h = 31 * h + irisScanA.hashCode()
+        h = 31 * h + irisScanB.hashCode()
+        h = 31 * h + focalLengthPx.hashCode()
         return h
     }
 

@@ -13,6 +13,27 @@
     <string name="chip_iris_mismatch">Keep both eyes visible</string>
     <string name="chip_unstable">Hold still</string>
     <string name="chip_too_dark">Find more light</string>
+    <string name="chip_no_iris_edge">More light on your eyes</string>
+
+    <!-- Face guide hints -->
+    <string name="guide_centre">Centre your face in the oval</string>
+    <string name="guide_closer">Move a little closer</string>
+    <string name="guide_back">Move a little back</string>
+
+    <!-- PD capture -->
+    <string name="capture_start">Start PD scan</string>
+    <string name="capture_start_hint">Fit your face in the oval, then hold still for 5 seconds</string>
+    <string name="capture_aligning">Line up your face</string>
+    <string name="capture_aligning_hint">Fill the oval, eyes on the dashed line, look at the screen</string>
+    <string name="capture_cancel">Cancel</string>
+    <string name="capture_holding">Hold still…</string>
+    <string name="capture_holding_hint">Measuring your PD, keep your head still</string>
+    <string name="capture_locked_label">Your PD</string>
+    <string name="capture_again">Scan again</string>
+    <string name="capture_failed_no_face">Couldn\'t find a steady face. Check the light and fill the oval.</string>
+    <string name="capture_failed_not_steady">The reading kept moving. Hold the phone steady and try again.</string>
+    <string name="capture_retry">Try again</string>
+    <string name="chip_locked">PD measured</string>
 
     <!-- Live PD -->
     <string name="pd_label">PD</string>
@@ -29,4 +50,15 @@
     <string name="debug_iris">iris A %1$.1f px · B %2$.1f px · mean %3$.1f px</string>
     <string name="debug_pose">yaw %1$.1f° · pitch %2$.1f° · roll %3$.1f° · light %4$.0f</string>
     <string name="debug_no_face">no face</string>
+    <string name="debug_live_pd">live PD %1$s · capture %2$s</string>
+    <string name="debug_stages">convert %1$d · mediapipe %2$d · result %3$d · draw %4$.1f ms</string>
+    <string name="debug_delegate">delegate %1$s</string>
+    <string name="debug_eye_contrast">eye contrast %1$s · scale iris %2$.1f px (%3$s)</string>
+    <string name="debug_distance">distance %1$s cm (focal %2$s px) · near PD %3$.1f mm · far %4$s</string>
+    <string name="overlay_full">Mesh</string>
+    <string name="overlay_irises">Irises</string>
+    <string name="overlay_off">No overlay</string>
+    <string name="delegate_auto">Auto</string>
+    <string name="delegate_gpu">GPU</string>
+    <string name="delegate_cpu">CPU</string>
 </resources>

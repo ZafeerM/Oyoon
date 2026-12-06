@@ -37,7 +37,7 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import oyoon.core.model.Landmarks
 import kotlin.math.hypot
-import kotlin.math.max
+import kotlin.math.min
 
 private val MeshColor = Color(0x9900C8D7)
 private val PointColor = Color(0xB0FFFF00)
@@ -56,9 +56,49 @@ private val Irises = listOf(
 private val LabelledLandmarks: List<Int> = Landmarks.IRIS_ALL +
     listOf(Landmarks.NOSE_BRIDGE, Landmarks.FACE_LEFT, Landmarks.FACE_RIGHT)
 
+/** What [FaceOverlay] draws. Debug builds can switch it to lower the drawing load. */
+enum class OverlayMode {
+    /** Whole face mesh (about 2,500 lines) plus irises. */
+    FULL,
+
+    /** Iris circles and iris points only. */
+    IRISES,
+
+    /** Nothing. */
+    OFF,
+}
+
+/** Time the last overlay draw took, in microseconds. Written while drawing; read for debug text. */
+class DrawTimer {
+    @Volatile var lastMicros: Long = 0
+        internal set
+}
+
 /**
- * Draws the face mesh over a CameraX PreviewView in its default FILL_CENTER
- * scale type. Irises get a circle and larger dots.
+ * Maps landmark positions (0-to-1, in the analysed image) to view pixels for a CameraX
+ * PreviewView in FIT_CENTER scale type: the whole camera frame scaled to fit the view, then
+ * centred. (FILL_CENTER would crop the sides on tall phone screens, so a face close enough
+ * for accurate measuring would not fit on screen.)
+ */
+class PreviewMapping(viewWidth: Float, viewHeight: Float, imageWidth: Int, imageHeight: Int) {
+    private val scale = scale(viewWidth, viewHeight, imageWidth, imageHeight)
+    private val offsetX = (viewWidth - imageWidth * scale) / 2f
+    private val offsetY = (viewHeight - imageHeight * scale) / 2f
+    private val width = imageWidth * scale
+    private val height = imageHeight * scale
+
+    fun map(x: Float, y: Float) = Offset(x * width + offsetX, y * height + offsetY)
+
+    companion object {
+        /** View pixels per image pixel for FIT_CENTER. */
+        fun scale(viewWidth: Float, viewHeight: Float, imageWidth: Int, imageHeight: Int): Float =
+            min(viewWidth / imageWidth, viewHeight / imageHeight)
+    }
+}
+
+/**
+ * Draws the face mesh over a CameraX PreviewView in FIT_CENTER scale type
+ * (see [PreviewMapping]). Irises get a circle and larger dots. [mode] picks how much is drawn.
  */
 @Composable
 fun FaceOverlay(
@@ -67,6 +107,8 @@ fun FaceOverlay(
     imageHeight: Int,
     showLabels: Boolean,
     modifier: Modifier = Modifier,
+    mode: OverlayMode = OverlayMode.FULL,
+    drawTimer: DrawTimer? = null,
 ) {
     val density = LocalDensity.current.density
     val labelPaint = remember(density) {
@@ -77,21 +119,25 @@ fun FaceOverlay(
         }
     }
 
+    if (mode == OverlayMode.OFF) {
+        drawTimer?.lastMicros = 0
+        return
+    }
     Canvas(modifier) {
         val face = result?.faceLandmarks()?.firstOrNull() ?: return@Canvas
+        val started = System.nanoTime()
 
-        // PreviewView FILL_CENTER: scale up to cover the view, then centre.
-        val scale = max(size.width / imageWidth, size.height / imageHeight)
-        val offsetX = (size.width - imageWidth * scale) / 2f
-        val offsetY = (size.height - imageHeight * scale) / 2f
-        val points = face.map { Offset(it.x() * imageWidth * scale + offsetX, it.y() * imageHeight * scale + offsetY) }
+        val mapping = PreviewMapping(size.width, size.height, imageWidth, imageHeight)
+        val points = face.map { mapping.map(it.x(), it.y()) }
 
-        for ((start, end) in Connectors) {
-            val a = points.getOrNull(start) ?: continue
-            val b = points.getOrNull(end) ?: continue
-            drawLine(MeshColor, a, b, strokeWidth = 1.5f * density)
+        if (mode == OverlayMode.FULL) {
+            for ((start, end) in Connectors) {
+                val a = points.getOrNull(start) ?: continue
+                val b = points.getOrNull(end) ?: continue
+                drawLine(MeshColor, a, b, strokeWidth = 1.5f * density)
+            }
+            drawPoints(points, PointMode.Points, PointColor, strokeWidth = 2f * density, cap = StrokeCap.Round)
         }
-        drawPoints(points, PointMode.Points, PointColor, strokeWidth = 2f * density, cap = StrokeCap.Round)
 
         if (points.size >= Landmarks.COUNT) {
             for ((centre, h1, h2) in Irises) {
@@ -111,5 +157,6 @@ fun FaceOverlay(
                 }
             }
         }
+        drawTimer?.lastMicros = (System.nanoTime() - started) / 1000
     }
 }

@@ -9,6 +9,9 @@ The short version:
   - `android/`: `./gradlew checkCode` (core tests + compile every app; makes no APKs). Build APKs
     only when asked: `./gradlew apks`
   - `server/` or `contracts/`: `pytest` from `server/` (the server has no CI yet)
+- Working branches merge into `Development` directly (no PR). Only `Development` → `main` and other
+  merges into `main` use a pull request. Dev builds come only from `Development`. Never delete
+  `Development`.
 - Never merge a pull request while its CI checks are queued, in progress or failing.
 - If you could not run a check, say which one and why. Do not report the work as verified.
 - Never skip, disable or delete tests to make a build pass.
@@ -20,6 +23,10 @@ The short version:
   other AI) trailer in commit messages, and no "Generated with Claude Code" line in pull request
   descriptions or comments. Commits are authored by the person running the agent only. This rule
   overrides any default attribution the tool adds.
+
+Database: every table, column and rule is described in
+[server/README.md](server/README.md#database-postgres). A change to the tables needs an Alembic
+migration, `server/app/models/tables.py` and that section, in the same change.
 
 Repo layout: `android/` (Gradle: `:shared:*`, `:apps:*`, `:harness`), `server/` (FastAPI + Postgres),
 `contracts/` (shared JSON fixtures), `docs/` (decisions and QA checklists).
