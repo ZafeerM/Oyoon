@@ -1,0 +1,46 @@
+# Render Blueprint: the Oyoon API (server/) and its Postgres database.
+# Render dashboard -> New -> Blueprint -> this repo. Every push to main redeploys the API.
+# Secrets are not in this file (sync: false): Render asks for them when the Blueprint is created.
+# Steps and notes: server/README.md, "Deploy on Render".
+
+databases:
+  - name: oyoon-db
+    plan: free
+    region: singapore
+    databaseName: oyoon
+    user: oyoon
+
+services:
+  - type: web
+    name: oyoon-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    # Only server changes redeploy the API.
+    buildFilter:
+      paths:
+        - server/**
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oyoon-db
+          property: connectionString
+      - key: SPRITE_BASE_URL
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: ADMIN_API_KEY
+        sync: false

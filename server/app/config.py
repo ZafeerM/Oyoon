@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 # server/app/config.py -> the repo root is two levels above server/.
@@ -35,6 +36,15 @@ class Settings(BaseSettings):
     sprite_max_bytes: int = 1_000_000
     # 3D model (.glb) upload limit (contracts/fixtures/README.md).
     model_max_bytes: int = 2_000_000
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg(cls, url: str) -> str:
+        """Hosts such as Render give postgres:// or postgresql:// URLs; SQLAlchemy needs the driver."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
 
     @property
     def r2_enabled(self) -> bool:
