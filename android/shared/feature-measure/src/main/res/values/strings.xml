@@ -45,7 +45,8 @@
     <string name="res_1280">1280×720</string>
     <string name="res_1920">1920×1080</string>
     <string name="labels">Labels</string>
-    <string name="debug_timing">%1$s · %2$d ms · %3$.1f fps</string>
+    <string name="debug_info">Debug info</string>
+    <string name="debug_timing">%1$s · %2$d ms</string>
     <string name="debug_resolution">asked %1$d×%2$d · got %3$s</string>
     <string name="debug_iris">iris A %1$.1f px · B %2$.1f px · mean %3$.1f px</string>
     <string name="debug_pose">yaw %1$.1f° · pitch %2$.1f° · roll %3$.1f° · light %4$.0f</string>
