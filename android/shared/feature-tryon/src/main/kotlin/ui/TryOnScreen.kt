@@ -35,6 +35,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,7 +55,9 @@ import oyoon.core.fit.CheckResult
 import oyoon.core.fit.FitCheck
 import oyoon.core.fit.Miss
 import oyoon.core.fit.Rating
+import oyoon.core.model.ToleranceBand
 import oyoon.feature.tryon.R
+import kotlin.math.abs
 
 private val Scrim = Color(0xCC101418)
 private val SoftWhite = Color(0xCCFFFFFF)
@@ -97,7 +103,9 @@ fun TryOnScreen(
             Spacer(Modifier.height(8.dp))
             StatusLine(state, onRetry)
             Spacer(Modifier.weight(1f))
-            state.selected?.let { FitCard(it, state.ratingsSet, Modifier.align(Alignment.CenterHorizontally)) }
+            state.selected?.let {
+                FitCard(it, state.ratingsSet, state.pdMm, state.faceWidthMm, Modifier.align(Alignment.CenterHorizontally))
+            }
             Spacer(Modifier.height(10.dp))
             FramePicker(state, loadThumbnail, onSelect)
         }
@@ -152,7 +160,7 @@ private fun StatusLine(state: TryOnUiState, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun FitCard(item: FrameItem, ratingsSet: Boolean, modifier: Modifier = Modifier) {
+private fun FitCard(item: FrameItem, ratingsSet: Boolean, pdMm: Double?, faceWidthMm: Double?, modifier: Modifier = Modifier) {
     val frame = item.frame
     Column(
         modifier
@@ -161,7 +169,7 @@ private fun FitCard(item: FrameItem, ratingsSet: Boolean, modifier: Modifier = M
             .clip(RoundedCornerShape(20.dp))
             .background(Scrim)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -176,10 +184,24 @@ private fun FitCard(item: FrameItem, ratingsSet: Boolean, modifier: Modifier = M
                 RatingBadge(item.fit.overall)
             }
         }
-        CheckLine(item.fit.pd)
-        CheckLine(item.fit.width)
-        if (!ratingsSet) Text(stringResource(R.string.rating_bands_missing), color = SoftWhite, fontSize = 12.sp)
+        Divider()
+        CheckBlock(item.fit.pd, numbers = pdMm?.let { stringResource(R.string.pd_numbers, frame.framePdMm.toInt(), frame.lensWidthMm, frame.bridgeMm, it) })
+        Divider()
+        CheckBlock(
+            item.fit.width,
+            numbers = faceWidthMm?.let { stringResource(R.string.width_numbers, frame.totalWidthMm, it) }
+                ?: stringResource(R.string.width_waiting),
+        )
+        Text(
+            stringResource(if (ratingsSet) R.string.fit_overall_note else R.string.rating_bands_missing),
+            color = SoftWhite, fontSize = 11.sp,
+        )
     }
+}
+
+@Composable
+private fun Divider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x22FFFFFF)))
 }
 
 @Composable
@@ -189,20 +211,82 @@ private fun RatingBadge(rating: Rating?) {
     ) { Text(ratingLabel(rating), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }
 
+/**
+ * One check: name, value and rating on the first line; the numbers behind it; what that means
+ * for the wearer and why it got its rating; and a bar showing where the value sits in the bands.
+ */
 @Composable
-private fun CheckLine(check: CheckResult) {
-    val name = stringResource(if (check.check == FitCheck.PD) R.string.check_pd else R.string.check_width)
-    val value = check.valueMm?.let { stringResource(R.string.check_value, it) } ?: stringResource(R.string.check_waiting_face)
-    val miss = when (check.miss) {
-        null -> null
-        Miss.TOO_SMALL -> stringResource(if (check.check == FitCheck.PD) R.string.miss_pd_small else R.string.miss_width_small)
-        Miss.TOO_LARGE -> stringResource(if (check.check == FitCheck.PD) R.string.miss_pd_large else R.string.miss_width_large)
+private fun CheckBlock(check: CheckResult, numbers: String?) {
+    val isPd = check.check == FitCheck.PD
+    val v = check.valueMm
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(ratingColour(check.rating)))
+            Text(stringResource(if (isPd) R.string.check_pd else R.string.check_width), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(v?.let { stringResource(R.string.check_value, it) } ?: stringResource(R.string.check_waiting_face), color = Color.White, fontSize = 14.sp)
+            if (check.rating != null) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(ratingColour(check.rating)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text(ratingLabel(check.rating), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        numbers?.let { Text(it, color = SoftWhite, fontSize = 12.sp) }
+        if (v != null) {
+            val effect = if (isPd) when {
+                abs(v) < 0.25 -> stringResource(R.string.pd_effect_match)
+                v > 0 -> stringResource(R.string.pd_effect_inward, v / 2)
+                else -> stringResource(R.string.pd_effect_outward, -v / 2)
+            } else when {
+                abs(v) < 0.5 -> stringResource(R.string.width_effect_same)
+                v > 0 -> stringResource(R.string.width_effect_wider, v)
+                else -> stringResource(R.string.width_effect_narrower, -v)
+            }
+            val why = whyText(isPd, check.rating, check.miss)
+            Text(if (why != null) "$effect $why" else effect, color = Color.White, fontSize = 12.sp)
+        }
+        check.band?.let { band ->
+            if (v != null) RangeBar(v, band)
+            Text(stringResource(R.string.check_range, band.goodMinMm, band.goodMaxMm, band.okMinMm, band.okMaxMm), color = SoftWhite, fontSize = 10.sp)
+        }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(ratingColour(check.rating)))
-        Text("$name  $value", color = Color.White, fontSize = 14.sp)
-        if (check.rating != null) Text(ratingLabel(check.rating), color = SoftWhite, fontSize = 13.sp)
-        miss?.let { Text("· $it", color = SoftWhite, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun whyText(isPd: Boolean, rating: Rating?, miss: Miss?): String? {
+    val large = miss == Miss.TOO_LARGE
+    val id = when (rating) {
+        null -> return null
+        Rating.GOOD -> if (isPd) R.string.pd_why_good else R.string.width_why_good
+        Rating.OK -> if (isPd) {
+            if (large) R.string.pd_why_ok_large else R.string.pd_why_ok_small
+        } else {
+            if (large) R.string.width_why_ok_large else R.string.width_why_ok_small
+        }
+        Rating.POOR -> if (isPd) {
+            if (large) R.string.pd_why_poor_large else R.string.pd_why_poor_small
+        } else {
+            if (large) R.string.width_why_poor_large else R.string.width_why_poor_small
+        }
+    }
+    return stringResource(id)
+}
+
+/** A thin bar: red outside OK, amber for OK, green for Good, and a white tick at [valueMm]. */
+@Composable
+private fun RangeBar(valueMm: Double, band: ToleranceBand) {
+    val margin = ((band.okMaxMm - band.okMinMm) * 0.25).coerceAtLeast(2.0)
+    val lo = minOf(band.okMinMm - margin, valueMm - 1)
+    val hi = maxOf(band.okMaxMm + margin, valueMm + 1)
+    Canvas(Modifier.fillMaxWidth().height(12.dp).padding(vertical = 2.dp)) {
+        fun x(mm: Double) = ((mm - lo) / (hi - lo)).toFloat() * size.width
+        val h = size.height
+        val r = CornerRadius(h / 2, h / 2)
+        drawRoundRect(ratingColour(Rating.POOR).copy(alpha = 0.55f), cornerRadius = r)
+        drawRect(ratingColour(Rating.OK).copy(alpha = 0.8f), topLeft = Offset(x(band.okMinMm), 0f), size = Size(x(band.okMaxMm) - x(band.okMinMm), h))
+        drawRect(ratingColour(Rating.GOOD), topLeft = Offset(x(band.goodMinMm), 0f), size = Size(x(band.goodMaxMm) - x(band.goodMinMm), h))
+        val vx = x(valueMm)
+        drawRect(Color.White, topLeft = Offset(vx - 2.dp.toPx(), -2.dp.toPx()), size = Size(4.dp.toPx(), h + 4.dp.toPx()))
     }
 }
 

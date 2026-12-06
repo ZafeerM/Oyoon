@@ -24,8 +24,8 @@ data class FrameItem(val frame: CatalogueFrame, val fit: FrameFit)
 sealed interface GlassesDraw {
     /** The flat sprite, warped onto these corners. */
     class Flat(val quad: SpriteQuad) : GlassesDraw
-    /** The 3D model's triangles, far to near. */
-    class Solid(val triangles: DrawnTriangles) : GlassesDraw
+    /** The 3D model's triangles, far to near, and its texture (with the white strip) if any. */
+    class Solid(val triangles: DrawnTriangles, val texture: Bitmap?) : GlassesDraw
 }
 
 data class TryOnUiState(

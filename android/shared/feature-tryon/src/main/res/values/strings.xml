@@ -36,13 +36,34 @@
     <string name="rating_ok">OK fit</string>
     <string name="rating_poor">Poor fit</string>
     <string name="rating_not_rated">Not rated yet</string>
-    <string name="rating_bands_missing">Fit ratings are not set up yet (tolerance bands are placeholders).</string>
+    <string name="rating_bands_missing">Fit ratings are not set up on the server yet (tolerance bands are placeholders).</string>
     <string name="check_pd">PD</string>
     <string name="check_width">Width</string>
     <string name="check_value">%1$+.1f mm</string>
-    <string name="check_waiting_face">measuring your face…</string>
-    <string name="miss_pd_small">frame PD is smaller than yours</string>
-    <string name="miss_pd_large">frame PD is larger than yours</string>
-    <string name="miss_width_small">narrower than your face</string>
-    <string name="miss_width_large">wider than your face</string>
+    <string name="check_waiting_face">measuring…</string>
+    <string name="fit_overall_note">Overall is the lower of the two checks.</string>
+    <string name="check_range">Good %1$+.0f to %2$+.0f mm · OK %3$+.0f to %4$+.0f mm</string>
+
+    <!-- PD check: frame PD (lens + bridge) minus your PD -->
+    <string name="pd_numbers">Frame PD %1$d mm (lens %2$d + bridge %3$d) vs your %4$.1f mm</string>
+    <string name="pd_effect_match">Lens centres line up with your pupils.</string>
+    <string name="pd_effect_inward">Each lens centre moves %1$.1f mm inward to your pupil.</string>
+    <string name="pd_effect_outward">Your pupils sit %1$.1f mm outside each lens centre.</string>
+    <string name="pd_why_good">Comfortable: little or no lens shifting needed.</string>
+    <string name="pd_why_ok_large">Wearable, but the lenses get thicker at the edges.</string>
+    <string name="pd_why_ok_small">Wearable, but you look a little outside the lens centres.</string>
+    <string name="pd_why_poor_large">Frame is too wide for your eyes: thick lens edges, eyes look close-set.</string>
+    <string name="pd_why_poor_small">Frame is too narrow for your eyes: you look through the outer lens.</string>
+
+    <!-- Width check: frame width minus your face width -->
+    <string name="width_numbers">Frame %1$.0f mm wide vs your face %2$.0f mm</string>
+    <string name="width_waiting">Face the camera to measure your face width.</string>
+    <string name="width_effect_same">About as wide as your face.</string>
+    <string name="width_effect_wider">%1$.0f mm wider than your face.</string>
+    <string name="width_effect_narrower">%1$.0f mm narrower than your face.</string>
+    <string name="width_why_good">Sits well: the arms go straight back.</string>
+    <string name="width_why_ok_large">A little wide: may slide down your nose.</string>
+    <string name="width_why_ok_small">A little narrow: may press at the temples.</string>
+    <string name="width_why_poor_large">Too wide: the arms bow out and the frame slides.</string>
+    <string name="width_why_poor_small">Too narrow: pinches at the temples.</string>
 </resources>
