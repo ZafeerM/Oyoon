@@ -41,6 +41,8 @@
     <string name="check_width">Width</string>
     <string name="check_value">%1$+.1f mm</string>
     <string name="check_waiting_face">measuring…</string>
+    <string name="fit_show_details">Tap the top row to show the fit details.</string>
+    <string name="fit_hide_details">Tap the top row to hide the fit details.</string>
     <string name="fit_overall_note">Overall is the lower of the two checks.</string>
     <string name="check_range">Good %1$+.0f to %2$+.0f mm · OK %3$+.0f to %4$+.0f mm</string>
 
