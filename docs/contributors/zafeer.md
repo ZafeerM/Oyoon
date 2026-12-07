@@ -2,6 +2,14 @@
 
 Role: Group leader. _Fill in your main role._
 
+## 2026-12-07: Try-on fit card can be collapsed
+
+- PR: working branch → `Development`
+- Changed: tapping the top row of the try-on fit card (name, price, rating) hides or shows the
+  fit details; it starts open and keeps its state on rotation.
+- Checked: `./gradlew checkCode` passed; try-on debug APK built and installed on the tablet. Not
+  checked: tapping the card on the tablet.
+
 ## 2026-12-06: Render Blueprint for the API and database
 
 - PR: working branch → `Development` → `main`

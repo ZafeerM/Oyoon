@@ -31,6 +31,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,6 +165,8 @@ private fun StatusLine(state: TryOnUiState, onRetry: () -> Unit) {
 @Composable
 private fun FitCard(item: FrameItem, ratingsSet: Boolean, pdMm: Double?, faceWidthMm: Double?, modifier: Modifier = Modifier) {
     val frame = item.frame
+    // Collapsed: only the name, price and overall rating show; tap the top row to open or close.
+    var expanded by rememberSaveable { mutableStateOf(true) }
     Column(
         modifier
             .widthIn(max = 520.dp)
@@ -171,7 +176,7 @@ private fun FitCard(item: FrameItem, ratingsSet: Boolean, pdMm: Double?, faceWid
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(frame.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -183,6 +188,14 @@ private fun FitCard(item: FrameItem, ratingsSet: Boolean, pdMm: Double?, faceWid
                 Text(stringResource(R.string.tryon_price, frame.priceRs), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 RatingBadge(item.fit.overall)
             }
+            Text(
+                if (expanded) "▾" else "▴",
+                color = Color.White, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        if (!expanded) {
+            Text(stringResource(R.string.fit_show_details), color = SoftWhite, fontSize = 11.sp)
+            return@Column
         }
         Divider()
         CheckBlock(item.fit.pd, numbers = pdMm?.let { stringResource(R.string.pd_numbers, frame.framePdMm.toInt(), frame.lensWidthMm, frame.bridgeMm, it) })
@@ -196,6 +209,7 @@ private fun FitCard(item: FrameItem, ratingsSet: Boolean, pdMm: Double?, faceWid
             stringResource(if (ratingsSet) R.string.fit_overall_note else R.string.rating_bands_missing),
             color = SoftWhite, fontSize = 11.sp,
         )
+        Text(stringResource(R.string.fit_hide_details), color = SoftWhite, fontSize = 11.sp)
     }
 }
 
