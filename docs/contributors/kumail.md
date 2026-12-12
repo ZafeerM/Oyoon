@@ -2,5 +2,8 @@
 
 Role: _to fill in_
 
-No entries yet. Add one per pull request, newest at the top (see [README.md](README.md) for the
-template).
+## 2026-12-12: Project technical overview
+
+- PR: branch `docs/technical-overview`
+- Changed: added `docs/technical-overview.md`, a full technical overview of the project
+- Checked: docs-only change; no code touched, so no build or tests were needed
